@@ -12,6 +12,7 @@ import { Booking, Profile, Trip } from './types'
 import { handleIntent } from './voice'
 import { MockSmsAdapter } from './sms'
 import { getServiceModeStatus, isSampleServiceMode } from './serviceMode'
+import { getFareQuote } from './fares'
 
 const app = express()
 const server = http.createServer(app)
@@ -42,6 +43,7 @@ const profileSchema = z.object({
   language: z.enum(['en', 'hi', 'bn']),
   needs: z.array(z.enum(['blind', 'deaf', 'wheelchair'])).max(3),
   howToHelp: z.array(z.string().max(120)).max(10),
+  disabilityFareEligible: z.boolean().default(false),
 })
 const bookingBody = z.object({
   tripId: z.string(),
@@ -123,7 +125,7 @@ app.post('/api/bookings', (req, res) => {
     bayLabel: parsed.data.profile.needs.includes('wheelchair')
       ? 'Accessible ramp bay reserved (demo; bay number is not assigned)'
       : 'No wheelchair bay requested',
-    fareLabel: 'Fare paid on board (demo)',
+    ...getFareQuote(parsed.data.profile),
   }
   bookings.set(id, booking)
   emitBooking(booking)

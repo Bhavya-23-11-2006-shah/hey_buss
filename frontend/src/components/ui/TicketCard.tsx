@@ -5,6 +5,7 @@ import { StatusPill } from './StatusPill';
 import { LocationIcon, ClockIcon, WheelchairIcon, ShareIcon } from '../Icons';
 import { formatTravelDate } from '../../utils/schedule';
 import { useStore } from '../../store/useStore';
+import { getFareQuote } from '../../utils/fares';
 
 interface TicketCardProps {
   booking: Booking;
@@ -86,7 +87,7 @@ export const TicketCard: React.FC<TicketCardProps> = ({
           <div>Travel date: {booking.travelDate ? formatTravelDate(booking.travelDate) : 'Date unavailable'}</div>
           <div>Vehicle: {booking.vehicleNumber || 'Not assigned in demo'}</div>
           <div>Bay: {booking.bayLabel || 'Not listed in this demo'}</div>
-          <div>Fare: {booking.fareLabel || 'Paid on board (demo)'}</div>
+          <div>Fare: {booking.fareLabel || getFareQuote(booking.profile).fareLabel}</div>
         </div>
 
         {/* Passenger Profile Instructions */}

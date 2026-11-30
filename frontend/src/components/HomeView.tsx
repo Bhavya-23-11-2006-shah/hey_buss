@@ -191,8 +191,8 @@ export const HomeView: React.FC = () => {
 
       const successMsg =
         profile.language === 'hi'
-          ? `बुकिंग पक्की हो गई! रूट ${trip.route}, समय ${trip.departs} बजे।`
-          : `Booking confirmed! Route ${trip.route} at ${trip.departs}. Your boarding ticket is ready.`;
+          ? `बुकिंग पक्की हो गई! रूट ${trip.route}, समय ${trip.departs} बजे।${profile.disabilityFareEligible === true ? ' कुल किराया शून्य रुपये है।' : ''}`
+          : `Booking confirmed! Route ${trip.route} at ${trip.departs}. ${profile.disabilityFareEligible === true ? 'The total fare is zero rupees under the free disability fare. ' : ''}Your boarding ticket is ready.`;
 
       setDestinationBoardText(successMsg);
       speakText(successMsg, profile.language);

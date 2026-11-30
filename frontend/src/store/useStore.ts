@@ -55,6 +55,7 @@ const DEFAULT_PROFILE: Profile = {
   language: 'en',
   needs: ['wheelchair'],
   howToHelp: ['I need the ramp', 'Please speak facing me'],
+  disabilityFareEligible: false,
 };
 
 export const useStore = create<AppState>()(

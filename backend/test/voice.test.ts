@@ -57,6 +57,30 @@ test('voice booking carries stop and time answers through to confirmation', asyn
   }
 })
 
+test('voice reads the free disability fare before confirmation and records zero', async () => {
+  const trip = trips.find(item => item.id === 'HB-801')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  trip.baysFree = 2
+
+  try {
+    const sessionId = `voice-free-fare-${Date.now()}`
+    const eligibleProfile = { ...profile, disabilityFareEligible: true }
+    const prompt = await handleIntent('book bus from Esplanade to Salt Lake Sector V at 8:30 am', sessionId, eligibleProfile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+    assert.match(prompt.spokenReply, /zero rupees/i)
+
+    const confirmed = await handleIntent('yes', sessionId, eligibleProfile)
+    assert.equal(confirmed.uiAction.booking?.fareAmountPaise, 0)
+    assert.equal(confirmed.uiAction.booking?.fareCurrency, 'INR')
+    assert.match(confirmed.uiAction.booking?.fareLabel || '', /₹0 total/)
+    assert.match(confirmed.spokenReply, /zero rupees/i)
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
 test('a stop number is not mistaken for a departure time', async () => {
   const sessionId = `voice-gate-number-${Date.now()}`
   const first = await handleIntent('book a bus from Howrah Station', sessionId, profile)

@@ -73,6 +73,23 @@ export const ProfilePage: React.FC = () => {
         ))}
       </section>
 
+      <section className="card p-5 bg-white space-y-3" aria-labelledby="profile-fare-heading">
+        <h2 id="profile-fare-heading" className="text-lg font-bold text-ink">Free disability fare</h2>
+        <label className="flex min-h-[56px] items-start gap-3 py-2">
+          <input
+            type="checkbox"
+            checked={profile.disabilityFareEligible === true}
+            onChange={(event) => setProfile({ disabilityFareEligible: event.target.checked })}
+            className="mt-1 h-5 w-5"
+          />
+          <span>
+            <strong className="block text-ink">I am a passenger with a disability and request the free fare</strong>
+            <span className="text-sm text-muted">Hey Buss will show ₹0 total with no app or convenience fee. This choice is saved on this device; no diagnosis details are requested.</span>
+          </span>
+        </label>
+        <p className="text-xs text-muted">Live operator reservations are not connected yet, so this fare preference does not create a real booking today.</p>
+      </section>
+
       <section className="card p-5 bg-white space-y-4" aria-labelledby="assistance-notes-heading">
         <h2 id="assistance-notes-heading" className="text-lg font-bold text-ink">Assistance instructions</h2>
         <p className="text-sm text-muted">Selected instructions are saved immediately and included on the local ticket.</p>

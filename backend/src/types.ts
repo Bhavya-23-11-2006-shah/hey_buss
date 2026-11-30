@@ -4,6 +4,7 @@ export type Profile = {
   language: 'en' | 'hi' | 'bn'
   needs: Need[]
   howToHelp: string[]
+  disabilityFareEligible?: boolean
 }
 export type Stop = { id: string; name: string; lat: number; lng: number; note: string }
 export type Trip = {
@@ -31,5 +32,7 @@ export type Booking = {
   vehicleNumber?: string
   bayLabel?: string
   fareLabel?: string
+  fareAmountPaise?: number
+  fareCurrency?: 'INR'
   message?: string
 }

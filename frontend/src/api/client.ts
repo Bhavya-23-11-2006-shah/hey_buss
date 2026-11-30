@@ -12,6 +12,7 @@ import type {
   VoiceIntentResponse,
 } from "../types";
 import { getKolkataDateForTime, getKolkataToday, getKolkataTime, toMinutes } from "../utils/schedule";
+import { getFareQuote } from "../utils/fares";
 
 export const VITE_API_URL = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 export const IS_REAL_BACKEND = Boolean(VITE_API_URL);
@@ -450,7 +451,7 @@ export const apiClient = {
         travelDate: state.travelDate,
         vehicleNumber: state.selectedTrip?.vehicleNumber,
         bayLabel: profile.needs.includes("wheelchair") ? "Accessible bay listed in demo schedule" : "No wheelchair bay requested",
-        fareLabel: "Fare paid on board (demo)",
+        ...getFareQuote(profile),
         message: "Saved on this device; this demo did not notify bus crew.",
       };
       state.activeBooking = booking;
@@ -463,8 +464,8 @@ export const apiClient = {
         entities: {},
         spokenReply:
           profile.language === "hi"
-            ? `डेमो बुकिंग ${booking.route} पर ${booking.departs} बजे के लिए सेव हुई। बस कर्मचारियों को सूचित नहीं किया गया।`
-            : `Demo booking saved for route ${booking.route} at ${booking.departs}. Bus crew was not notified.`,
+            ? `डेमो बुकिंग ${booking.route} पर ${booking.departs} बजे के लिए सेव हुई। ${profile.disabilityFareEligible === true ? 'कुल किराया शून्य रुपये है। ' : ''}बस कर्मचारियों को सूचित नहीं किया गया।`
+            : `Demo booking saved for route ${booking.route} at ${booking.departs}. ${profile.disabilityFareEligible === true ? 'The total fare is zero rupees. ' : ''}Bus crew was not notified.`,
         uiAction: { type: "BOOKED", booking },
         needsConfirmation: false,
       };
@@ -524,10 +525,13 @@ export const apiClient = {
       state.selectedTrip = tripsRes.exact;
       state.step = "AWAITING_CONFIRM";
 
+      const fareSummary = profile.disabilityFareEligible === true
+        ? profile.language === "hi" ? " दिव्यांग यात्री के लिए कुल किराया शून्य रुपये है।" : " The total disability fare is zero rupees."
+        : "";
       const spoken =
         profile.language === "hi"
-          ? tripsRes.exact ? `${tripsRes.exact.route} बस ${tripsRes.exact.departs} बजे उपलब्ध है। क्या आप इसे बुक करना चाहते हैं?` : `इस नमूना समय-सारणी में बस नहीं मिली। ${tripsRes.reason}`
-          : tripsRes.exact ? `Route ${tripsRes.exact.route} is listed at ${tripsRes.exact.departs}. Would you like to book it?` : `No bus was found in this sample schedule. ${tripsRes.reason}`;
+          ? tripsRes.exact ? `${tripsRes.exact.route} बस ${tripsRes.exact.departs} बजे उपलब्ध है।${fareSummary} क्या आप इसे बुक करना चाहते हैं?` : `इस नमूना समय-सारणी में बस नहीं मिली। ${tripsRes.reason}`
+          : tripsRes.exact ? `Route ${tripsRes.exact.route} is listed at ${tripsRes.exact.departs}.${fareSummary} Would you like to book it?` : `No bus was found in this sample schedule. ${tripsRes.reason}`;
 
       return {
         intent: "SEARCH_TRIP",
@@ -591,7 +595,7 @@ export const apiClient = {
       bayLabel: profile.needs.includes("wheelchair")
         ? "Accessible ramp bay reserved (demo; bay number is not assigned)"
         : "No wheelchair bay requested",
-      fareLabel: "Fare paid on board (demo)",
+      ...getFareQuote(profile),
       message: "Assistance instructions are saved to this demo ticket; the bus crew was not notified.",
     };
 

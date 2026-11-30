@@ -8,7 +8,7 @@ Status for this repository branch. “Required source” names the kind of opera
 | Live positions, delays, cancellations, service alerts | Authorized operator GTFS-Realtime feed or AVL API, with timestamps and freshness rules | Simulated locations and sample delay events | Disabled |
 | Ramp, low-floor access, wheelchair-bay inventory | Operator-maintained vehicle/trip accessibility and capacity system | Fixture booleans and an in-memory counter | Disabled |
 | Reservation, cancellation, reassignment, capacity | Operator booking API with idempotency and atomic inventory updates | In-memory `Map`; no operator transaction | Disabled |
-| Fare, concession, payment, refund | Operator fare/payment contract and verified ticket format | Sample “paid on board” text | Disabled |
+| Fare, concession, payment, refund | Operator fare/payment contract, funding/settlement rules, and verified ticket format | A passenger-selected disability-fare preference quotes ₹0 in sample bookings; no operator settlement exists | Production fare settlement disabled |
 | QR boarding validation | Operator-issued or operator-verifiable ticketing system | Local QR containing a Hey Buss identifier | Not valid for boarding |
 | Passenger assistance to staff | Authenticated operator dispatch/staff system with delivery acknowledgement | Local state only; no crew notification | Disabled |
 | SOS / emergency workflow | Named, staffed alert destination with acknowledgement, retries, escalation, and operational agreement | Mock adapter; does not contact staff or responders | Disabled |
@@ -21,6 +21,7 @@ Status for this repository branch. “Required source” names the kind of opera
 - Transit operator(s), authorized contact, published feed/API URLs, licenses, and staging access.
 - Whether schedules and stop data come from GTFS Schedule or a vendor-specific API; GTFS-Realtime/AVL availability and freshness threshold.
 - Operator booking/capacity API, reservation rules, fare policy, QR verification, and cancellation contract.
+- Product rule: a passenger requesting the disability fare sees a ₹0 total, including app/convenience fees. Agree operator funding/settlement and eligibility rules before live bookings; companion eligibility remains a separate policy.
 - Staff notification and emergency escalation destinations, including on-call ownership and delivery acknowledgement.
 - Authentication, persistent database, data-retention period, backup/recovery, and monitoring owners.
 

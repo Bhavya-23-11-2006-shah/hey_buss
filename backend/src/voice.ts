@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { bookings, findAlternatives, isAccessible, trips, nextServiceDateForTime, kolkataMinutes, minutes } from './store'
 import { Booking, Profile, Trip } from './types'
+import { getFareQuote } from './fares'
 
 const intentSchema = z.object({
   intent: z.enum(['SEARCH_TRIP', 'BOOK_TRIP', 'CONFIRM', 'CANCEL', 'TRACK_BUS', 'TAKE_NEXT', 'SOS', 'HELP', 'UNKNOWN']),
@@ -153,9 +154,12 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       }
     }
     session.pendingTrip = trip
+    const fareSummary = profile.disabilityFareEligible === true
+      ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
+      : ''
     return {
       intent: 'BOOK_TRIP', entities: session.slots,
-      spokenReply: `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${profile.language === 'hi' ? 'Kya main booking pakki karoon?' : 'Say yes to confirm, or no to cancel.'}`,
+      spokenReply: `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${fareSummary} ${profile.language === 'hi' ? 'Kya main booking pakki karoon?' : 'Say yes to confirm, or no to cancel.'}`.trim(),
       uiAction: { type: 'ASK_CONFIRM', trips: alternatives }, needsConfirmation: true,
     }
   }
@@ -236,13 +240,16 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
     bayLabel: profile.needs.includes('wheelchair')
       ? 'Accessible ramp bay reserved (demo; bay number is not assigned)'
       : 'No wheelchair bay requested',
-    fareLabel: 'Fare paid on board (demo)',
+    ...getFareQuote(profile),
   }
   bookings.set(id, booking)
   onBooking?.(booking)
   session.pendingTrip = undefined
   session.bookingIntent = false
-  return { intent: 'CONFIRM', entities: session.slots, spokenReply: `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}.`, uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
+  const fareSummary = profile.disabilityFareEligible === true
+    ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
+    : ''
+  return { intent: 'CONFIRM', entities: session.slots, spokenReply: `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}. ${fareSummary}`.trim(), uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
 }
 
 async function gemini(text: string, profile: Profile, session: any): Promise<VoiceResponse | null> {

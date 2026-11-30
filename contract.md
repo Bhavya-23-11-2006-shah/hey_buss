@@ -8,14 +8,14 @@ Times are strings "HH:MM" (24h, today).
 ## Types
 ```typescript
 type Need     = "blind" | "deaf" | "wheelchair";
-type Profile  = { name: string, language: "en"|"hi", needs: Need[], howToHelp: string[] };
+type Profile  = { name: string, language: "en"|"hi", needs: Need[], howToHelp: string[], disabilityFareEligible?: boolean };
 type Stop     = { id: string, name: string, lat: number, lng: number, note: string };
 type Trip     = { id: string, route: string, from: string, to: string, departs: string,
                   delayMin: number, status: "ON_TIME"|"DELAYED"|"FULL"|"CANCELLED",
                   ramp: boolean, baysFree: number };
 type Booking  = { id: string, tripId: string, from: string, to: string, departs: string,
                   status: "CONFIRMED"|"AT_STOP"|"BUS_HERE"|"ASSISTING"|"REASSIGNED"|"CANCELLED",
-                  profile: Profile, message?: string };
+                  profile: Profile, fareAmountPaise?: number, fareCurrency?: "INR", fareLabel?: string, message?: string };
 ```
 
 ## REST Endpoints

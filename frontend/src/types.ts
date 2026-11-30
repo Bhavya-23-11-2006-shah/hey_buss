@@ -5,6 +5,7 @@ export interface Profile {
   language: "en" | "hi";
   needs: Need[];
   howToHelp: string[];
+  disabilityFareEligible?: boolean;
 }
 
 export interface Stop {
@@ -52,6 +53,8 @@ export interface Booking {
   vehicleNumber?: string;
   bayLabel?: string;
   fareLabel?: string;
+  fareAmountPaise?: number;
+  fareCurrency?: "INR";
   message?: string;
 }
 

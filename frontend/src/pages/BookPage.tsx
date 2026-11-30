@@ -13,6 +13,7 @@ import {
 } from '../components/Icons';
 import { speakText, vibrateDevice } from '../utils/speech';
 import { formatTravelDate, getKolkataToday, getNextDemoDeparture, SERVICE_END, SERVICE_START } from '../utils/schedule';
+import { getFareQuote } from '../utils/fares';
 
 export const BookPage: React.FC = () => {
   const navigate = useNavigate();
@@ -136,7 +137,7 @@ export const BookPage: React.FC = () => {
       setActiveBooking(booking);
       setBookingTimestamp(Date.now());
 
-      const successMsg = `Booking confirmed! Route ${selectedTrip.route} at ${selectedTrip.departs}. Boarding pass created.`;
+      const successMsg = `Booking confirmed! Route ${selectedTrip.route} at ${selectedTrip.departs}.${profile.disabilityFareEligible === true ? ' Total fare is zero rupees under the free disability fare.' : ''} Boarding pass created.`;
       setDestinationBoardText(successMsg);
       speakText(successMsg, profile.language);
 
@@ -379,7 +380,8 @@ export const BookPage: React.FC = () => {
             </div>
             <div className="text-sm font-semibold text-ink">Travel date: {formatTravelDate(travelDate)}</div>
             <div className="text-sm font-semibold text-ink">Vehicle: {selectedTrip.vehicleNumber || 'Not assigned in this demo'}</div>
-            <div className="text-sm font-semibold text-ink">Fare: Paid on board (demo)</div>
+            <div className="text-sm font-semibold text-ink" aria-live="polite">Total fare: {getFareQuote(profile).fareLabel}</div>
+            {profile.disabilityFareEligible === true && <p className="text-xs text-muted">No app or convenience fee is added. The operator booking connection is required before a real reservation can be confirmed.</p>}
 
             <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
               {selectedTrip.ramp && (
