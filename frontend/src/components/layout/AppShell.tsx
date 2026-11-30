@@ -39,6 +39,7 @@ export const AppShell: React.FC = () => {
   const recognitionRef = useRef<any>(null);
   const voiceSessionActiveRef = useRef(false);
   const voiceProcessingRef = useRef(false);
+  const lastTapRef = useRef(0);
 
   // Announce page change to screen reader & TTS in Blind mode
   useEffect(() => {
@@ -239,6 +240,24 @@ export const AppShell: React.FC = () => {
     setIsListening(false);
   };
 
+  const handleGlobalTouch = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (!profile.needs.includes('blind')) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('button, a, input, textarea, select, [role="button"]')) {
+      lastTapRef.current = 0;
+      return;
+    }
+
+    const now = event.timeStamp;
+    const timespan = now - lastTapRef.current;
+    if (timespan < 350 && timespan > 50) {
+      vibrateDevice([120, 60, 120]);
+      if (isListening) stopVoice();
+      else startVoice();
+    }
+    lastTapRef.current = now;
+  };
+
   useEffect(() => {
     const stop = () => stopVoice();
     const start = () => startVoice();
@@ -265,6 +284,7 @@ export const AppShell: React.FC = () => {
 
   return (
     <div
+      onTouchStart={handleGlobalTouch}
       className={`min-h-screen bg-white text-ink flex flex-col font-sans transition-colors duration-200 ${
         isScreenFlashing ? 'flash-alert' : ''
       }`}
