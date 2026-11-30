@@ -77,25 +77,29 @@ function reportBackendRequestError(operation: string) {
   }));
 }
 
-class ApiResponseError extends Error {
+export class ApiResponseError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = 'ApiResponseError';
     this.status = status;
+    this.code = code;
   }
 }
 
 async function apiResponseError(response: Response, fallbackMessage: string): Promise<ApiResponseError> {
   let message = fallbackMessage;
+  let code: string | undefined;
   try {
-    const body = await response.json() as { error?: unknown };
+    const body = await response.json() as { error?: unknown; code?: unknown };
     if (typeof body.error === 'string' && body.error.trim()) message = body.error;
+    if (typeof body.code === 'string' && body.code.trim()) code = body.code;
   } catch {
     // Keep the endpoint-specific message when the error body is not JSON.
   }
-  return new ApiResponseError(response.status, message);
+  return new ApiResponseError(response.status, message, code);
 }
 
 function fallbackOrThrow(operation: string, reason: unknown, unavailableMessage: string): void {

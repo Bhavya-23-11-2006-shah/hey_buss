@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
+import { checkBackendHealth } from '../api/client';
 import { formatTravelDate, getKolkataTime, getKolkataToday, getNextDemoDeparture, toMinutes } from '../utils/schedule';
 import { Button } from '../components/ui/Button';
 import { StatTile } from '../components/ui/StatTile';
@@ -26,6 +27,7 @@ export const HomePage: React.FC = () => {
   ));
 
   const [nextService, setNextService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+  const [liveBookingUnavailable, setLiveBookingUnavailable] = useState(false);
   const isListening = ['permission', 'listening', 'processing'].includes(voiceStatus);
   const listeningTranscript = voiceTranscript || (/^(LISTENING|HEARING):/.test(destinationBoardText) ? destinationBoardText : '');
   const voiceError = voiceStatus === 'error' ? destinationBoardText : null;
@@ -36,6 +38,14 @@ export const HomePage: React.FC = () => {
     const interval = window.setInterval(refresh, 60_000);
     return () => window.clearInterval(interval);
   }, [profile.needs]);
+
+  useEffect(() => {
+    let active = true;
+    void checkBackendHealth().then((health) => {
+      if (active) setLiveBookingUnavailable(health.serviceMode === 'unavailable');
+    });
+    return () => { active = false; };
+  }, []);
 
   // Quick destinations (real Kolkata copy)
   const quickDestinations = [
@@ -97,6 +107,14 @@ export const HomePage: React.FC = () => {
             Tap Talk once to allow the microphone. Then speak naturally; Hey Buss keeps listening through follow-up questions and stops when your request is complete. Tap Listening to stop sooner.
           </p>
         </div>
+
+        {liveBookingUnavailable && (
+          <p role="status" className="mx-auto max-w-lg rounded-btn border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-950">
+            {profile.language === 'hi'
+              ? 'माइक्रोफ़ोन आपकी बात सुन सकता है, लेकिन लाइव बस रूट और बुकिंग सेवा जुड़ी नहीं है। कोई बुकिंग नहीं होगी।'
+              : 'The microphone can hear you, but live bus routes and reservations are not connected. No real booking can be made yet.'}
+          </p>
+        )}
 
         <button
           type="button"

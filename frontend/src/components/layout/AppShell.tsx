@@ -15,7 +15,7 @@ import {
   MicIcon,
 } from '../Icons';
 import { useStore } from '../../store/useStore';
-import { apiClient } from '../../api/client';
+import { ApiResponseError, apiClient } from '../../api/client';
 import {
   speakText,
   vibrateDevice,
@@ -88,6 +88,17 @@ export const AppShell: React.FC = () => {
     recognitionRef.current?.stop();
     setDestinationBoardText(`LISTENING: "${transcript}"`);
 
+    const resumeListening = () => {
+      voiceProcessingRef.current = false;
+      if (!voiceSessionActiveRef.current) return;
+      setVoiceStatus('listening');
+      window.setTimeout(() => {
+        const current = recognitionRef.current;
+        if (!current || !voiceSessionActiveRef.current) return;
+        try { current.start(); } catch { /* already listening */ }
+      }, 300);
+    };
+
     let clean = transcript.toLowerCase();
     const wakePhrases = ['hey buss', 'hey bus', 'hey boss', 'a bus', 'hey bas'];
     for (const wp of wakePhrases) {
@@ -99,17 +110,6 @@ export const AppShell: React.FC = () => {
     try {
       const response = await apiClient.sendVoiceIntent(clean || transcript, sessionId, profile);
       setDestinationBoardText(response.spokenReply);
-
-      const resumeListening = () => {
-        voiceProcessingRef.current = false;
-        if (!voiceSessionActiveRef.current) return;
-        setVoiceStatus('listening');
-        window.setTimeout(() => {
-          const current = recognitionRef.current;
-          if (!current || !voiceSessionActiveRef.current) return;
-          try { current.start(); } catch { /* already listening */ }
-        }, 300);
-      };
 
       if (response.uiAction.type === 'SHOW_TRIPS' && response.uiAction.trips) {
         voiceSessionActiveRef.current = false;
@@ -145,12 +145,29 @@ export const AppShell: React.FC = () => {
       }
     } catch (err) {
       console.warn('Voice processing error:', err);
-      const errMsg = 'Sorry, could not process voice request. Please try again.';
-      voiceSessionActiveRef.current = false;
-      recognitionRef.current?.abort();
-      setDestinationBoardText(errMsg);
-      setVoiceStatus('error');
-      speakText(errMsg, profile.language);
+      const providerUnavailable = err instanceof ApiResponseError && err.code === 'PROVIDERS_NOT_CONFIGURED';
+      const errMsg = providerUnavailable
+        ? profile.language === 'hi'
+          ? 'लाइव बस बुकिंग अभी जुड़ी नहीं है। कोई बुकिंग नहीं हुई है।'
+          : 'Live bus booking is not connected yet. No booking was made. Please contact the bus operator.'
+        : err instanceof ApiResponseError
+          ? err.message
+          : profile.language === 'hi'
+            ? 'लाइव सेवा से संपर्क नहीं हो पाया। कोई बुकिंग नहीं हुई है। फिर से बोलें या टाइप करके प्रयास करें।'
+            : 'I could not reach the live bus service. No booking was made. Please try again or type your request.';
+      if (providerUnavailable) {
+        voiceSessionActiveRef.current = false;
+        recognitionRef.current?.abort();
+        recognitionRef.current = null;
+        setIsListening(false);
+        setVoiceStatus('error');
+        setDestinationBoardText(errMsg);
+        speakText(errMsg, profile.language);
+      } else {
+        setDestinationBoardText(errMsg);
+        setVoiceStatus('processing');
+        speakText(errMsg, profile.language, resumeListening);
+      }
     } finally {
       if (!voiceSessionActiveRef.current) voiceProcessingRef.current = false;
     }
