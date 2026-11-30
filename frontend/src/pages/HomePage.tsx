@@ -35,10 +35,11 @@ export const HomePage: React.FC = () => {
   const voiceProcessingRef = useRef(false);
 
   useEffect(() => () => {
+    const cancelSpeech = voiceSessionActiveRef.current;
     voiceSessionActiveRef.current = false;
     voiceProcessingRef.current = false;
     recognitionRef.current?.abort();
-    window.speechSynthesis?.cancel();
+    if (cancelSpeech) window.speechSynthesis?.cancel();
   }, []);
 
   // Quick destinations (real Kolkata copy)
