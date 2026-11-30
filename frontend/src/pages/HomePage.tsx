@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { apiClient } from '../api/client';
@@ -34,6 +34,13 @@ export const HomePage: React.FC = () => {
   const voiceSessionActiveRef = useRef(false);
   const voiceProcessingRef = useRef(false);
 
+  useEffect(() => () => {
+    voiceSessionActiveRef.current = false;
+    voiceProcessingRef.current = false;
+    recognitionRef.current?.abort();
+    window.speechSynthesis?.cancel();
+  }, []);
+
   // Quick destinations (real Kolkata copy)
   const quickDestinations = [
     { name: 'Salt Lake Sector V', note: 'IT Hub • Wide curb and boarding lane', time: '18 min' },
@@ -67,6 +74,7 @@ export const HomePage: React.FC = () => {
 
     setVoiceError(null);
     voiceSessionActiveRef.current = true;
+    voiceProcessingRef.current = true;
     const rec = createSpeechRecognizer(
       profile.language,
       async (transcript) => {
@@ -88,16 +96,15 @@ export const HomePage: React.FC = () => {
 
         try {
           const res = await apiClient.sendVoiceIntent(transcript, sessionId, profile);
-          const hasTripResults =
-            (res.uiAction.type === 'SHOW_TRIPS' || res.uiAction.type === 'ASK_CONFIRM') && Boolean(res.uiAction.trips);
-
           setDestinationBoardText(res.spokenReply);
 
-          if (res.uiAction.type === 'SHOW_TRIPS' && hasTripResults) {
+          if (res.uiAction.type === 'SHOW_TRIPS' && res.uiAction.trips) {
             voiceSessionActiveRef.current = false;
             recognitionRef.current?.stop();
             speakText(res.spokenReply, profile.language);
             navigate('/app/book', { state: { voiceResponse: res } });
+          } else if (res.uiAction.type === 'ASK_CONFIRM' && res.uiAction.trips) {
+            speakText(res.spokenReply, profile.language, resumeListening);
           } else if (res.uiAction.type === 'BOOKED' && res.uiAction.booking) {
             voiceSessionActiveRef.current = false;
             recognitionRef.current?.stop();
@@ -109,7 +116,7 @@ export const HomePage: React.FC = () => {
             voiceSessionActiveRef.current = false;
             recognitionRef.current?.stop();
             speakText(res.spokenReply, profile.language);
-            if (activeBooking) navigate('/app/tickets');
+            navigate(activeBooking ? '/app/tickets' : '/app/track');
           } else if (res.uiAction.type === 'SOS') {
             voiceSessionActiveRef.current = false;
             recognitionRef.current?.stop();
@@ -133,6 +140,8 @@ export const HomePage: React.FC = () => {
           const message = 'Could not process voice request. Please try again.';
           setDestinationBoardText(message);
           speakText(message, profile.language, resumeListening);
+        } finally {
+          if (!voiceSessionActiveRef.current) voiceProcessingRef.current = false;
         }
       },
       (error) => {
@@ -170,8 +179,15 @@ export const HomePage: React.FC = () => {
           ? 'हे बस कहकर बोलें। मैं आपकी यात्रा के दौरान सुनता रहूँगा।'
           : 'Say Hey Buss, then tell me what you need. I will keep listening until your request is complete.';
         setDestinationBoardText(msg);
-        speakText(msg, profile.language);
+        rec.stop();
+        speakText(msg, profile.language, () => {
+          voiceProcessingRef.current = false;
+          if (!voiceSessionActiveRef.current) return;
+          try { rec.start(); } catch { /* already listening */ }
+        });
       } catch {
+        voiceSessionActiveRef.current = false;
+        voiceProcessingRef.current = false;
         recognitionRef.current = null;
         setIsListening(false);
         setVoiceError('Could not start the microphone. Allow access in your browser, then try again.');

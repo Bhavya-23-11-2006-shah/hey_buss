@@ -19,7 +19,7 @@ test('voice booking understands a short next-bus request and confirms it', async
 
   try {
     const sessionId = `voice-next-${Date.now()}`
-    const prompt = await handleIntent('book next bus to Salt Lake', sessionId, profile)
+    const prompt = await handleIntent('book next bus from Esplanade to Salt Lake', sessionId, profile)
     assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
     assert.equal(prompt.uiAction.trips?.exact?.id, 'HB-801')
     assert.equal(prompt.entities.from, 'Esplanade')
@@ -41,7 +41,7 @@ test('voice booking carries stop and time answers through to confirmation', asyn
 
   try {
     const sessionId = `voice-followup-${Date.now()}`
-    const first = await handleIntent('book bus to Salt Lake', sessionId, profile)
+    const first = await handleIntent('book bus from Esplanade to Salt Lake', sessionId, profile)
     assert.match(first.spokenReply, /time/i)
 
     const second = await handleIntent('9 am', sessionId, profile)
@@ -55,4 +55,14 @@ test('voice booking carries stop and time answers through to confirmation', asyn
     trip.status = original.status
     trip.baysFree = original.baysFree
   }
+})
+
+test('a stop number is not mistaken for a departure time', async () => {
+  const sessionId = `voice-gate-number-${Date.now()}`
+  const first = await handleIntent('book a bus from Howrah Station', sessionId, profile)
+  assert.match(first.spokenReply, /where are you going/i)
+
+  const second = await handleIntent('Airport Gate 3', sessionId, profile)
+  assert.match(second.spokenReply, /what time/i)
+  assert.equal(second.uiAction.type, 'NONE')
 })
