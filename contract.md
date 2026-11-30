@@ -1,6 +1,8 @@
 # Hey Buss API Contract
 
-BASE URL: env VITE_API_URL (frontend) / PORT 4000 (backend). JSON everywhere. CORS open for the demo.
+> **Implementation status:** the endpoints below document the non-production sample contract. In production, `/api/*` returns `503 PROVIDERS_NOT_CONFIGURED` until authorized transit, booking, and alert providers exist. This contract is not evidence that an operator reservation or notification was made. See [the production readiness plan](./docs/production-readiness-plan.md).
+
+BASE URL: env VITE_API_URL (frontend) / PORT 4000 (backend). JSON everywhere. CORS is restricted to configured browser origins in production.
 Times are strings "HH:MM" (24h, today).
 
 ## Types
@@ -26,12 +28,12 @@ type Booking  = { id: string, tripId: string, from: string, to: string, departs:
   - `uiAction`: `{ type: "NONE"|"SHOW_TRIPS"|"ASK_CONFIRM"|"BOOKED"|"SHOW_TRACKING"|"SOS", trips?: { exact: Trip|null, earlier: Trip|null, later: Trip|null, reason: string }, booking?: Booking }`
 - `POST /api/bookings` `{ tripId, from, to, profile }` -> `Booking`
 - `POST /api/bookings/:id/event` `{ type: "AT_STOP"|"BUS_HERE"|"ASSISTING"|"TAKE_NEXT" }` -> `Booking`
-- `POST /api/bookings/:id/undo` -> `Booking` (status CANCELLED, only within 30 seconds)
-- `POST /api/sos` `{ bookingId, lat, lng }` -> `{ ok: true }`
+- `POST /api/bookings/:id/undo` -> `Booking` (sample cancellation; production requires the operator booking provider)
+- `POST /api/sos` `{ bookingId, lat, lng }` -> `{ ok: true, mocked: true }` in sample mode; it does not contact staff or emergency services
 - `POST /api/demo/delay | /api/demo/full | /api/demo/reset` -> `{ ok: true }`
 
 ## Socket.IO events (server -> client)
-- `booking:updated`: `Booking`
-- `bus:position`: `{ tripId: string, lat: number, lng: number, stopsAway: number, etaMin: number }`
-- `bus:delay`: `{ tripId: string, delayMin: number }`
-- `sos:raised`: `{ bookingId: string, name: string, lat: number, lng: number, howToHelp: string[] }`
+- `bus:position`: simulated sample positions in non-production mode only
+- `bus:delay`: sample delay/full events in non-production mode only
+
+Booking updates are returned by the request that changed them. They are not broadcast until authenticated private booking channels are implemented. SOS details are never broadcast over public sockets.

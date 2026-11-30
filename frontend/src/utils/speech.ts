@@ -9,7 +9,7 @@ export function speakText(text: string, language: 'en' | 'hi' = 'en', onEnd?: ()
   window.speechSynthesis.cancel(); // Stop any pending utterance
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = language === 'hi' ? 'hi-IN' : 'en-US';
+  utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
   utterance.rate = 0.95; // Slightly measured for accessibility clarity
   utterance.pitch = 1.0;
 
@@ -42,7 +42,9 @@ export function createSpeechRecognizer(
   onResult: (transcript: string) => void,
   onError: (error: string) => void,
   onEnd?: () => void,
-  continuous = false
+  continuous = false,
+  onInterim?: (transcript: string) => void,
+  onStart?: () => void
 ) {
   const SpeechRecognition =
     (window as unknown as { SpeechRecognition?: any }).SpeechRecognition ||
@@ -55,17 +57,20 @@ export function createSpeechRecognizer(
 
   try {
     const recognition = new SpeechRecognition();
-    recognition.lang = language === 'hi' ? 'hi-IN' : 'en-US';
+    recognition.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
     recognition.continuous = continuous;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 3;
+    recognition.onstart = () => onStart?.();
 
     recognition.onresult = (event: any) => {
       let combined = '';
+      let interim = '';
       for (let i = event.resultIndex || 0; i < event.results.length; i++) {
-        if (!event.results[i].isFinal) continue;
-        combined += event.results[i][0].transcript + ' ';
+        if (event.results[i].isFinal) combined += event.results[i][0].transcript + ' ';
+        else interim += event.results[i][0].transcript + ' ';
       }
+      if (interim.trim()) onInterim?.(interim.trim());
       if (combined.trim()) onResult(combined.trim());
     };
 

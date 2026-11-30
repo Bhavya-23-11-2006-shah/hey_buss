@@ -16,6 +16,7 @@ export type Trip = {
   status: 'ON_TIME' | 'DELAYED' | 'FULL' | 'CANCELLED'
   ramp: boolean
   baysFree: number
+  vehicleNumber?: string
 }
 export type Booking = {
   id: string
@@ -25,5 +26,10 @@ export type Booking = {
   departs: string
   status: 'CONFIRMED' | 'AT_STOP' | 'BUS_HERE' | 'ASSISTING' | 'REASSIGNED' | 'CANCELLED'
   profile: Profile
+  route?: string
+  travelDate?: string
+  vehicleNumber?: string
+  bayLabel?: string
+  fareLabel?: string
   message?: string
 }

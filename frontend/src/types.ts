@@ -27,10 +27,12 @@ export interface Trip {
   status: TripStatus;
   ramp: boolean;
   baysFree: number;
+  vehicleNumber?: string;
 }
 
 export type BookingStatus =
   | "CONFIRMED"
+  | "COMPLETED"
   | "AT_STOP"
   | "BUS_HERE"
   | "ASSISTING"
@@ -45,6 +47,11 @@ export interface Booking {
   departs: string;
   status: BookingStatus;
   profile: Profile;
+  route?: string;
+  travelDate?: string;
+  vehicleNumber?: string;
+  bayLabel?: string;
+  fareLabel?: string;
   message?: string;
 }
 
@@ -63,6 +70,7 @@ export interface VoiceEntities {
   from?: string;
   to?: string;
   time?: string;
+  travelDate?: string;
   preference?: "earlier" | "later";
 }
 
@@ -70,6 +78,7 @@ export interface TripsSearchResult {
   exact: Trip | null;
   earlier: Trip | null;
   later: Trip | null;
+  trips?: Trip[];
   reason: string;
 }
 

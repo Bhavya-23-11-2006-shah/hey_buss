@@ -3,7 +3,7 @@ import type { TripStatus } from '../../types';
 import { CheckIcon, AlertIcon, ClockIcon, RampIcon } from '../Icons';
 
 interface StatusPillProps {
-  status: TripStatus | 'RAMP' | 'CONFIRMED' | 'AT_STOP' | 'BUS_HERE' | 'ASSISTING' | 'REASSIGNED' | 'CANCELLED';
+  status: TripStatus | 'RAMP' | 'CONFIRMED' | 'COMPLETED' | 'AT_STOP' | 'BUS_HERE' | 'ASSISTING' | 'REASSIGNED' | 'CANCELLED';
   delayMin?: number;
   className?: string;
 }
@@ -15,6 +15,7 @@ const CONFIG: Record<string, { label: string; cls: string; Icon: React.FC<any> }
   CANCELLED:  { label: 'Cancelled',  cls: 'text-danger border-danger',      Icon: AlertIcon  },
   RAMP:       { label: 'Ramp',       cls: 'text-cobalt border-cobalt',      Icon: RampIcon   },
   CONFIRMED:  { label: 'Confirmed',  cls: 'text-success border-success',    Icon: CheckIcon  },
+  COMPLETED:  { label: 'Completed', cls: 'text-muted border-muted',         Icon: CheckIcon  },
   AT_STOP:    { label: 'At stop',    cls: 'text-cobalt border-cobalt',      Icon: ClockIcon  },
   BUS_HERE:   { label: 'Bus here',   cls: 'text-success border-success',    Icon: CheckIcon  },
   ASSISTING:  { label: 'Assisting',  cls: 'text-success border-success',    Icon: CheckIcon  },

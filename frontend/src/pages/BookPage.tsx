@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { apiClient } from '../api/client';
+import { ALLOW_DEMO_FALLBACK, apiClient, checkBackendHealth, IS_REAL_BACKEND } from '../api/client';
 import type { Trip, TripsSearchResult } from '../types';
 import { Button } from '../components/ui/Button';
 import { TripCard } from '../components/TripCard';
@@ -12,6 +12,7 @@ import {
   ChevronLeftIcon,
 } from '../components/Icons';
 import { speakText, vibrateDevice } from '../utils/speech';
+import { formatTravelDate, getKolkataToday, getNextDemoDeparture, SERVICE_END, SERVICE_START } from '../utils/schedule';
 
 export const BookPage: React.FC = () => {
   const navigate = useNavigate();
@@ -20,17 +21,34 @@ export const BookPage: React.FC = () => {
   const setActiveBooking = useStore((state) => state.setActiveBooking);
   const setBookingTimestamp = useStore((state) => state.setBookingTimestamp);
   const setDestinationBoardText = useStore((state) => state.setDestinationBoardText);
+  const [transitMode, setTransitMode] = useState<'checking' | 'sample' | 'unavailable'>(
+    ALLOW_DEMO_FALLBACK && !IS_REAL_BACKEND ? 'sample' : 'checking'
+  );
+
+  useEffect(() => {
+    let active = true;
+    void checkBackendHealth().then((health) => {
+      if (!active) return;
+      setTransitMode(health.ok && health.serviceMode === 'sample'
+        ? 'sample'
+        : ALLOW_DEMO_FALLBACK ? 'sample' : 'unavailable');
+    });
+    return () => { active = false; };
+  }, []);
 
   // 3-step stepper: 1 (Where) -> 2 (Pick a bus) -> 3 (Confirm)
   const initialVoice = location.state?.voiceResponse;
   const initialDestination = location.state?.destination || initialVoice?.entities?.to;
   const initialOrigin = initialVoice?.entities?.from || (initialDestination === 'Airport Gate 3' ? 'Howrah Station' : 'Esplanade');
+  const [initialService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
   const [step, setStep] = useState<1 | 2 | 3>(initialVoice?.uiAction?.trips ? 2 : 1);
 
   // Form states (real Kolkata stops)
   const [fromStop, setFromStop] = useState(initialOrigin);
   const [toStop, setToStop] = useState(initialDestination || 'Salt Lake Sector V');
-  const [time, setTime] = useState(initialVoice?.entities?.time || '09:00');
+  const [time, setTime] = useState(initialVoice?.entities?.time || initialService.departs);
+  const [travelDate, setTravelDate] = useState(initialVoice?.entities?.travelDate || initialService.date);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // Search & confirmation results
   const [loading, setLoading] = useState(false);
@@ -57,11 +75,20 @@ export const BookPage: React.FC = () => {
   // Step 1: Search trips
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!fromStop || !toStop || fromStop === toStop) {
+      setSearchError('Choose two different stops for your journey.');
+      return;
+    }
+    if (travelDate < getKolkataToday()) {
+      setSearchError('Choose today or a future travel date.');
+      return;
+    }
+    setSearchError(null);
     setLoading(true);
     vibrateDevice(60);
 
     try {
-      const res = await apiClient.searchTrips(fromStop, toStop, time, profile.needs);
+      const res = await apiClient.searchTrips(fromStop, toStop, time, profile.needs, travelDate);
       setTripsResult(res);
       setStep(2);
 
@@ -70,8 +97,10 @@ export const BookPage: React.FC = () => {
       if (profile.needs.includes('blind')) {
         speakText(msg, profile.language);
       }
-    } catch {
-      setDestinationBoardText('Search error. Please try another stop.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Live transit data is unavailable. No bus options have been confirmed.';
+      setSearchError(message);
+      setDestinationBoardText(message);
     } finally {
       setLoading(false);
     }
@@ -101,7 +130,8 @@ export const BookPage: React.FC = () => {
         selectedTrip.id,
         fromStop,
         toStop,
-        profile
+        profile,
+        travelDate
       );
       setActiveBooking(booking);
       setBookingTimestamp(Date.now());
@@ -111,16 +141,33 @@ export const BookPage: React.FC = () => {
       speakText(successMsg, profile.language);
 
       navigate('/app/tickets');
-    } catch {
+    } catch (error) {
       setSliderVal(0);
-      alert('Booking could not be completed. Please try an earlier or later bus.');
+      const message = error instanceof Error ? error.message : 'The live booking service did not confirm a reservation.';
+      setSearchError(message);
+      setDestinationBoardText(message);
     } finally {
       setConfirming(false);
     }
   };
 
+  if (transitMode === 'checking') {
+    return <section role="status" className="card mx-auto max-w-2xl p-6 text-center text-ink">Checking transit service availability…</section>;
+  }
+
+  if (transitMode === 'unavailable') {
+    return (
+      <section className="card mx-auto max-w-2xl space-y-4 border-2 border-amber-700 p-6 text-ink" aria-labelledby="transit-unavailable-heading">
+        <h1 id="transit-unavailable-heading" className="text-2xl font-black">Live bus booking is not available yet</h1>
+        <p>Hey Buss is not connected to an authorized Kolkata transit schedule or booking provider. This site cannot confirm routes, bus capacity, fares, or reservations right now.</p>
+        <p>No booking has been made. Please check with the bus operator directly before travelling.</p>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-16">
+      {searchError && <p role="alert" className="rounded border border-danger bg-red-50 p-3 text-sm font-bold text-danger">{searchError}</p>}
       {/* Page explanation */}
       <div className="bg-surface border border-neutral-300 p-3 rounded-card text-xs text-muted flex items-center justify-between">
         <span>📋 <strong>Book:</strong> Three-step reservation using the demo trip’s listed ramp and bay availability.</span>
@@ -193,6 +240,21 @@ export const BookPage: React.FC = () => {
               </select>
             </div>
 
+            <div className="space-y-1">
+              <label htmlFor="travel-date" className="block text-xs font-bold uppercase text-muted">
+                Travel Date
+              </label>
+              <input
+                id="travel-date"
+                type="date"
+                required
+                min={getKolkataToday()}
+                value={travelDate}
+                onChange={(e) => setTravelDate(e.target.value)}
+                className="input font-mono tabular"
+              />
+            </div>
+
             {/* Time */}
             <div className="space-y-1">
               <label htmlFor="trip-time" className="block text-xs font-bold uppercase text-muted">
@@ -201,10 +263,14 @@ export const BookPage: React.FC = () => {
               <input
                 id="trip-time"
                 type="time"
+                required
+                min={SERVICE_START}
+                max={SERVICE_END}
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
                 className="input font-mono tabular"
               />
+              <p className="text-xs text-muted">Sample service hours: {SERVICE_START}–{SERVICE_END} (24-hour time). Schedules repeat daily in this demo.</p>
             </div>
           </div>
 
@@ -227,7 +293,7 @@ export const BookPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-ink">2. Choose Your Bus</h2>
-              <p className="text-xs text-muted">{fromStop} → {toStop} around {time}</p>
+              <p className="text-xs text-muted">{fromStop} → {toStop} on {formatTravelDate(travelDate)} around {time}</p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setStep(1)} leftIcon={<ChevronLeftIcon size={16} />}>
               Change Route
@@ -311,6 +377,9 @@ export const BookPage: React.FC = () => {
             <div className="text-lg font-bold text-ink">
               {fromStop} → {toStop}
             </div>
+            <div className="text-sm font-semibold text-ink">Travel date: {formatTravelDate(travelDate)}</div>
+            <div className="text-sm font-semibold text-ink">Vehicle: {selectedTrip.vehicleNumber || 'Not assigned in this demo'}</div>
+            <div className="text-sm font-semibold text-ink">Fare: Paid on board (demo)</div>
 
             <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
               {selectedTrip.ramp && (
@@ -324,10 +393,10 @@ export const BookPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Assistance Checklist transmitted to conductor */}
+          {/* Assistance details saved on this device */}
           <div className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-              Assistance profile included with the booking:
+              Assistance profile saved with this demo ticket:
             </h3>
             <ul className="space-y-2 text-sm font-medium text-ink">
               <li className="flex items-center gap-2 p-2.5 bg-surface rounded-btn border border-neutral-200">

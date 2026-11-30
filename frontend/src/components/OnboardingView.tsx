@@ -67,7 +67,7 @@ export const OnboardingView: React.FC = () => {
           Accessibility Profile
         </h1>
         <p className="text-neutral-700">
-          Tell us how you travel. The bus driver and conductor will be prepared with these instructions before every trip.
+          Tell us how you travel. Your assistance choices are saved in this browser for your demo ticket.
         </p>
       </div>
 
@@ -129,7 +129,7 @@ export const OnboardingView: React.FC = () => {
             </div>
             <h3 className="text-xl font-black">Blind / Vision</h3>
             <p className="text-sm mt-1 text-neutral-800">
-              Auto-speaks screen updates. Double-tap anywhere on the screen to talk.
+              Screen reader support and a Talk button to start voice assistance.
             </p>
           </button>
 
@@ -154,7 +154,7 @@ export const OnboardingView: React.FC = () => {
             </div>
             <h3 className="text-xl font-black">Deaf / Hearing</h3>
             <p className="text-sm mt-1 text-neutral-800">
-              Captions always visible. Vibration alerts and tap-to-speak conductor cards.
+              Captions, optional vibration alerts, and phrase cards for in-person communication.
             </p>
           </button>
 
@@ -179,20 +179,20 @@ export const OnboardingView: React.FC = () => {
             </div>
             <h3 className="text-xl font-black">Wheelchair</h3>
             <p className="text-sm mt-1 text-neutral-800">
-              Only shows ramp-fitted buses. Displays live available wheelchair bays.
+              Filters the sample schedule by its listed ramp and wheelchair bay information.
             </p>
           </button>
         </div>
       </section>
 
-      {/* How can the conductor help you? */}
+      {/* Assistance instructions */}
       <section className="bg-white border-2 border-ink p-4 rounded shadow-hard-sm space-y-4">
         <div>
           <label className="block text-base font-bold text-ink uppercase tracking-wider mb-1">
-            3. How can the conductor help you?
+            3. What assistance do you need?
           </label>
           <p className="text-sm text-neutral-600">
-            Select preset instructions sent directly to the bus driver's terminal:
+            Select instructions to save with the local demo ticket:
           </p>
         </div>
 
@@ -230,7 +230,7 @@ export const OnboardingView: React.FC = () => {
             onChange={(e) => setCustomHelp(e.target.value)}
             placeholder="Add custom note (e.g. guide dog with me)"
             className="flex-1 min-h-[48px] px-3 border-2 border-ink rounded text-base font-medium bg-paper focus:bg-white focus:outline-none"
-            aria-label="Add custom assistance note for conductor"
+            aria-label="Add custom assistance note"
           />
           <button
             type="submit"

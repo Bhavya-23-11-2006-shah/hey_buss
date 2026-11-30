@@ -43,7 +43,7 @@ export const HelpPage: React.FC = () => {
   const faqs = [
     {
       q: 'How does the driver know I need assistance?',
-      a: 'When you confirm a booking, your assistance profile is stored with the booking and can be viewed on the Hey Buss conductor page. This demo does not notify a real bus crew.',
+      a: 'Your assistance profile is saved in this browser and shown on your ticket. This demo does not send it to a bus crew.',
     },
     {
       q: 'What if a bus arrives and it is too crowded?',
@@ -51,11 +51,11 @@ export const HelpPage: React.FC = () => {
     },
     {
       q: 'How does the double-tap gesture work for Blind mode?',
-      a: 'When Blind mode is selected in your profile, you can double-tap anywhere on the screen at any time to activate the microphone and speak your request hands-free.',
+      a: 'Use the Talk button to start the microphone. Browser microphone permission is required, and you can stop listening at any time.',
     },
     {
       q: 'What does the Emergency SOS button do?',
-      a: 'Pressing and holding SOS for 2 seconds posts an alert to the connected Hey Buss server. This demo does not contact emergency services or a real transit control room. Location is included only when you allow browser location access.',
+      a: 'Tap SOS, review the confirmation, then choose Send or Cancel. It creates a demo alert only and does not contact emergency services. Location is included only when you enable sharing and allow browser location access.',
     },
   ];
 
@@ -90,7 +90,7 @@ export const HelpPage: React.FC = () => {
             Type-to-Speak Device
           </h2>
           <p className="text-sm text-muted">
-            Type any sentence below and tap Speak to have your device say it out loud to the bus conductor.
+            Type a sentence and tap Speak to have your device say it aloud to someone nearby.
           </p>
         </div>
 
@@ -131,7 +131,7 @@ export const HelpPage: React.FC = () => {
 
       {/* Deaf Phrase Cards Component */}
       <section className="space-y-3">
-        <h2 className="text-xl font-bold text-ink">Visual Conductor Cards</h2>
+        <h2 className="text-xl font-bold text-ink">Visual Communication Cards</h2>
         <DeafPhraseCards />
       </section>
 

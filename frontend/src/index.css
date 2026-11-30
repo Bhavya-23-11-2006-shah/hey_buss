@@ -376,4 +376,4 @@
 
 /* ── Mobile nav safe area ────────────────────────────────────── */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0.5rem); }
-.mb-nav  { margin-bottom: calc(5rem + env(safe-area-inset-bottom, 0)); }
+.mb-nav  { margin-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0)); }

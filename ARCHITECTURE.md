@@ -1,6 +1,8 @@
 # 🚌 Hey Buss — Full System Architecture
 
-> **Hey Buss** is an accessible transit prototype designed for passengers with disabilities, including blind, deaf, and wheelchair users. It supports voice-based bus booking, demo real-time tracking, QR boarding passes, SOS flows, and a live conductor dashboard. It aims to implement WCAG 2.2 AA and GIGW 3.0 principles and supports English, Hindi, and Bengali.
+> **Implementation status:** This document contains the intended sample architecture. The current code has no authorized live transit feed, booking/capacity provider, durable booking database, or real dispatch integration. Production mode now disables `/api/*` actions until those providers are implemented. See [the production readiness plan](./docs/production-readiness-plan.md) before treating any diagram or flow below as operational.
+
+> **Hey Buss** is intended to be an accessible transit service for passengers with disabilities, including blind, deaf, and wheelchair users. The current non-production sample flow includes voice parsing, simulated tracking, local QR tickets, and staff-screen concepts. It aims to implement WCAG 2.2 AA and GIGW 3.0 principles and supports English, Hindi, and Bengali.
 
 ---
 

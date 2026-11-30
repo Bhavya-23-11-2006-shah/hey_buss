@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { bookings, findAlternatives, isAccessible, trips } from './store'
+import { bookings, findAlternatives, isAccessible, trips, nextServiceDateForTime, kolkataMinutes, minutes } from './store'
 import { Booking, Profile, Trip } from './types'
 
 const intentSchema = z.object({
@@ -8,6 +8,7 @@ const intentSchema = z.object({
     from: z.string().optional(),
     to: z.string().optional(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     preference: z.enum(['earlier', 'later']).optional(),
   }),
   spokenReply: z.string(),
@@ -26,7 +27,7 @@ const intentSchema = z.object({
 })
 
 export type VoiceResponse = z.infer<typeof intentSchema>
-type Slots = { from?: string; to?: string; time?: string }
+type Slots = { from?: string; to?: string; time?: string; travelDate?: string }
 type VoiceSession = { slots: Slots; introduced: boolean; pendingTrip?: Trip; bookingIntent?: boolean }
 const sessions = new Map<string, VoiceSession>()
 const stopAliases: Array<{ name: string; aliases: string[] }> = [
@@ -67,7 +68,10 @@ function extractTime(text: string): string | undefined {
 function extractSlots(text: string, previous: Slots = {}): Slots {
   const result = { ...previous }
   const time = extractTime(text)
-  if (time) result.time = time
+  if (time) {
+    result.time = time
+    result.travelDate = nextServiceDateForTime(time)
+  }
   const mentioned = stopsMentioned(text)
 
   if (mentioned.length >= 2) {
@@ -103,11 +107,19 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
   if (isBookingRequest) session.bookingIntent = true
   session.slots = extractSlots(spoken, session.slots)
   if (/\bnext\b/i.test(spoken) && !session.slots.time && session.slots.from && session.slots.to) {
+    const now = kolkataMinutes()
     const nextTrip = trips
       .filter(trip => trip.from === session.slots.from && trip.to === session.slots.to)
       .filter(trip => trip.status !== 'FULL' && trip.status !== 'CANCELLED' && isAccessible(trip, profile.needs))
-      .sort((a, b) => a.departs.localeCompare(b.departs))[0]
-    if (nextTrip) session.slots.time = nextTrip.departs
+      .sort((a, b) => a.departs.localeCompare(b.departs))
+      .find(trip => minutes(trip.departs) >= now)
+      || trips.filter(trip => trip.from === session.slots.from && trip.to === session.slots.to)
+        .filter(trip => trip.status !== 'FULL' && trip.status !== 'CANCELLED' && isAccessible(trip, profile.needs))
+        .sort((a, b) => a.departs.localeCompare(b.departs))[0]
+    if (nextTrip) {
+      session.slots.time = nextTrip.departs
+      session.slots.travelDate = nextServiceDateForTime(nextTrip.departs)
+    }
   }
   if (/cancel|band karo|cancel karo/i.test(spoken)) {
     return { intent: 'CANCEL', entities: session.slots, spokenReply: profile.language === 'hi' ? 'Booking radd karne ke liye haan bolein.' : 'Please confirm if you want to cancel.', uiAction: { type: 'ASK_CONFIRM' }, needsConfirmation: true }
@@ -129,7 +141,9 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
   const missing = firstMissing(session.slots)
   if (session.bookingIntent && missing) return askMissing(missing, session, profile)
   if (session.bookingIntent && !missing) {
-    const alternatives = findAlternatives(session.slots.time!, profile.needs, session.slots.from, session.slots.to)
+    const travelDate = session.slots.travelDate || nextServiceDateForTime(session.slots.time!)
+    session.slots.travelDate = travelDate
+    const alternatives = findAlternatives(session.slots.time!, profile.needs, session.slots.from, session.slots.to, travelDate)
     const trip = alternatives.exact || alternatives.earlier || alternatives.later
     if (!trip) {
       return {
@@ -147,7 +161,9 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
   }
   if (/search|bus|buss|trip|journey|jaana|jana|jana/i.test(spoken) || mentionedStopsInText(spoken) || session.slots.from || session.slots.to) {
     if (missing) return askMissing(missing, session, profile)
-    const alt = findAlternatives(session.slots.time!, profile.needs, session.slots.from, session.slots.to)
+    const travelDate = session.slots.travelDate || nextServiceDateForTime(session.slots.time!)
+    session.slots.travelDate = travelDate
+    const alt = findAlternatives(session.slots.time!, profile.needs, session.slots.from, session.slots.to, travelDate)
     return {
       intent: 'SEARCH_TRIP', entities: session.slots,
       spokenReply: profile.language === 'hi'
@@ -197,6 +213,12 @@ function unknown(profile: Profile): VoiceResponse {
 }
 
 function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profile: Profile, onBooking?: (booking: Booking) => void): VoiceResponse {
+  const travelDate = session.slots.travelDate || nextServiceDateForTime(trip.departs)
+  if (travelDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ||
+    (travelDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) && minutes(trip.departs) < kolkataMinutes())) {
+    session.pendingTrip = undefined
+    return { intent: 'SEARCH_TRIP', entities: session.slots, spokenReply: 'That departure has already passed. Please choose a later bus or another travel date.', uiAction: { type: 'SHOW_TRIPS' }, needsConfirmation: false }
+  }
   if (trip.status === 'FULL' || trip.status === 'CANCELLED' || !isAccessible(trip, profile.needs)) {
     return { intent: 'UNKNOWN', entities: session.slots, spokenReply: 'That bus is no longer available or does not meet your accessibility needs.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
@@ -208,6 +230,13 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
   const booking: Booking = {
     id, tripId: trip.id, from: session.slots.from!, to: session.slots.to!,
     departs: trip.departs, status: 'CONFIRMED', profile,
+    route: trip.route,
+    travelDate,
+    vehicleNumber: trip.vehicleNumber || 'Not assigned in demo',
+    bayLabel: profile.needs.includes('wheelchair')
+      ? 'Accessible ramp bay reserved (demo; bay number is not assigned)'
+      : 'No wheelchair bay requested',
+    fareLabel: 'Fare paid on board (demo)',
   }
   bookings.set(id, booking)
   onBooking?.(booking)

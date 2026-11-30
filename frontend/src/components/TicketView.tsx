@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import { useStore } from '../store/useStore';
-import { apiClient, MOCK_STOPS } from '../api/client';
+import { apiClient } from '../api/client';
 import type { BusPosition, Stop } from '../types';
 import { speakText, vibrateDevice } from '../utils/speech';
 import { LocationIcon, CheckIcon, BusIcon } from './Icons';
@@ -19,7 +19,7 @@ export const TicketView: React.FC = () => {
   const setReachedSafely = useStore((state) => state.setReachedSafely);
 
   const [busPosition, setBusPosition] = useState<BusPosition | null>(null);
-  const [stops, setStops] = useState<Stop[]>(MOCK_STOPS);
+  const [stops, setStops] = useState<Stop[]>([]);
   const mapStops = useMemo(() => {
     if (!activeBooking) return stops;
     const journeyStops = stops.filter(
@@ -91,9 +91,9 @@ export const TicketView: React.FC = () => {
   }
 
   // Find stop note
-  const boardingStopObj = MOCK_STOPS.find(
+  const boardingStopObj = stops.find(
     (s) => s.name.toLowerCase() === activeBooking.from.toLowerCase()
-  ) || MOCK_STOPS[0];
+  );
 
   const handleBookingEvent = async (type: 'AT_STOP' | 'BUS_HERE' | 'ASSISTING' | 'TAKE_NEXT') => {
     try {
@@ -105,12 +105,12 @@ export const TicketView: React.FC = () => {
         voiceMessage =
           profile.language === 'hi'
             ? 'कंडक्टर को सूचित किया गया: आप बस स्टॉप पर पहुँच गए हैं।'
-            : "Conductor notified: You are waiting at the boarding bay.";
+            : "Your at-stop status was saved in the demo. Bus crew was not notified.";
       } else if (type === 'BUS_HERE') {
         voiceMessage =
           profile.language === 'hi'
             ? 'बस यहाँ है। कंडक्टर को रैंप तैनात करने का संदेश दिया गया।'
-            : 'Bus is here! Driver and conductor alerted to assist you now.';
+            : 'Bus arrival status saved in the demo. Bus crew was not notified.';
       } else if (type === 'TAKE_NEXT') {
         voiceMessage =
           profile.language === 'hi'
@@ -121,7 +121,7 @@ export const TicketView: React.FC = () => {
       setDestinationBoardText(voiceMessage);
       speakText(voiceMessage, profile.language);
 
-      const updated = await apiClient.sendBookingEvent(activeBooking.id, type);
+      const updated = await apiClient.sendBookingEvent(activeBooking, type);
       setActiveBooking(updated);
     } catch (err) {
       console.warn('Booking event failed:', err);
@@ -251,7 +251,7 @@ export const TicketView: React.FC = () => {
               <LocationIcon size={20} />
               <span>{activeBooking.from}</span>
             </div>
-            {boardingStopObj.note && (
+            {boardingStopObj?.note && (
               <p className="text-xs bg-paper p-2 border border-ink rounded font-medium text-neutral-800">
                 <span className="font-bold">Accessibility Note:</span> {boardingStopObj.note}
               </p>
@@ -281,18 +281,18 @@ export const TicketView: React.FC = () => {
             </div>
           </div>
 
-          {/* Live Conductor Status */}
+          {/* Demo journey status */}
           <div className="border-2 border-ink p-3 rounded bg-neutral-50 space-y-1">
             <span className="text-xs font-mono font-bold uppercase text-neutral-500">
-              Conductor Status
+              Journey Status (Demo)
             </span>
             <div className="text-base font-black text-ink flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-signal-yellow animate-pulse border border-ink" />
+              <span className="w-3 h-3 rounded-full bg-signal-yellow border border-ink" />
               <span>
-                {activeBooking.status === 'CONFIRMED' && 'Conductor has been told'}
-                {activeBooking.status === 'AT_STOP' && 'Conductor notified: Passenger waiting at stop'}
-                {activeBooking.status === 'BUS_HERE' && 'Conductor alerted to assist boarding'}
-                {activeBooking.status === 'ASSISTING' && 'Conductor is assisting you'}
+                {activeBooking.status === 'CONFIRMED' && 'Demo ticket saved'}
+                {activeBooking.status === 'AT_STOP' && 'At-stop status saved in demo'}
+                {activeBooking.status === 'BUS_HERE' && 'Arrival status saved in demo'}
+                {activeBooking.status === 'ASSISTING' && 'Assistance status saved in demo'}
                 {activeBooking.status === 'REASSIGNED' && 'Reassigned to next accessible bus'}
                 {activeBooking.status === 'CANCELLED' && 'Trip Cancelled'}
               </span>
@@ -347,7 +347,7 @@ export const TicketView: React.FC = () => {
           }`}
         >
           {isAtStop && <CheckIcon size={20} />}
-          <span>{isAtStop ? "You are at the stop" : "I'm at the stop (Alert Conductor)"}</span>
+          <span>{isAtStop ? "You are at the stop" : "I'm at the stop (demo status)"}</span>
         </button>
 
         {/* 2. Bus is here (turns green when status is ASSISTING) */}
@@ -371,7 +371,7 @@ export const TicketView: React.FC = () => {
           {isAssisting && <CheckIcon size={22} />}
           <span>
             {isAssisting
-              ? 'Conductor is assisting you'
+              ? 'Assistance status saved'
               : 'Bus is here (Deploy Ramp)'}
           </span>
         </button>
@@ -403,7 +403,7 @@ export const TicketView: React.FC = () => {
               <span>Reached safely!</span>
             </div>
             <p className="text-sm text-neutral-800">
-              Trip completed. Conductor and dispatch logs closed.
+              Trip marked complete in this demo.
             </p>
             <button
               type="button"

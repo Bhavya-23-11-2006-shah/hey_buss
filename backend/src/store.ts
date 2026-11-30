@@ -12,12 +12,12 @@ export const stops: Stop[] = [
 ]
 
 export const trips: Trip[] = [
-  { id: 'HB-801', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '08:30', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2 },
-  { id: 'HB-802', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '08:48', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2 },
-  { id: 'HB-803', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '09:00', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1 },
-  { id: 'HB-804', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '09:18', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2 },
-  { id: 'HB-901', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '09:35', delayMin: 0, status: 'ON_TIME', ramp: false, baysFree: 0 },
-  { id: 'HB-902', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '10:10', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1 },
+  { id: 'HB-801', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '08:30', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'WB04A-801' },
+  { id: 'HB-802', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '08:48', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'WB04A-802' },
+  { id: 'HB-803', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '09:00', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'WB04A-803' },
+  { id: 'HB-804', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '09:18', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'WB04A-804' },
+  { id: 'HB-901', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '09:35', delayMin: 0, status: 'ON_TIME', ramp: false, baysFree: 0, vehicleNumber: 'WB19-901' },
+  { id: 'HB-902', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '10:10', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'WB19-902' },
 ]
 
 export const bookings = new Map<string, Booking>()
@@ -76,28 +76,60 @@ export function minutes(time: string): number {
   return h * 60 + m
 }
 
+export function kolkataToday(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now)
+}
+
+export function kolkataMinutes(now = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(now)
+  return minutes(parts)
+}
+
+export function nextServiceDateForTime(time: string, now = new Date()): string {
+  const today = kolkataToday(now)
+  const date = new Date(`${today}T12:00:00+05:30`)
+  if (minutes(time) < kolkataMinutes(now)) date.setDate(date.getDate() + 1)
+  return kolkataToday(date)
+}
+
 export function isAccessible(trip: Trip, needs: Profile['needs']): boolean {
   return !needs.includes('wheelchair') || (trip.ramp && trip.baysFree > 0)
 }
 
-export function findAlternatives(time: string, needs: Profile['needs'], from?: string, to?: string) {
+export function findAlternatives(time: string, needs: Profile['needs'], from?: string, to?: string, travelDate?: string) {
   const target = minutes(time)
   const routeTrips = trips.filter(t =>
     (!from || t.from === from) && (!to || t.to === to)
   )
   const requestedTrip = routeTrips.find(t => t.departs === time) || null
-  const usable = routeTrips
+  const isToday = travelDate === kolkataToday()
+  const allAvailable = routeTrips
     .filter(t => t.status !== 'FULL' && t.status !== 'CANCELLED')
     .filter(t => isAccessible(t, needs))
-  const sorted = [...usable].sort((a, b) => minutes(a.departs) - minutes(b.departs))
-  const exact = usable.find(t => t.departs === time) || null
-  const earlier = sorted.filter(t => minutes(t.departs) < target).at(-1) || null
-  const later = sorted.find(t => minutes(t.departs) > target) || null
+    .sort((a, b) => minutes(a.departs) - minutes(b.departs))
+  const sorted = allAvailable.filter(t => !isToday || minutes(t.departs) >= kolkataMinutes())
+  const exact = allAvailable.find(t => t.departs === time && (!isToday || minutes(t.departs) >= kolkataMinutes())) || null
+  const nearby = sorted.filter(t => Math.abs(minutes(t.departs) - target) <= 180)
+  const earlier = nearby.filter(t => minutes(t.departs) < target).at(-1) || null
+  const later = nearby.find(t => minutes(t.departs) > target) || null
+  const firstService = allAvailable[0]
+  const lastService = allAvailable.at(-1)
+  const noNearbyService = !exact && !earlier && !later
   let reason = 'Here are the closest accessible buses.'
-  if (requestedTrip && !exact) reason = `${time} is full or does not meet the accessibility requirements.`
+  if (isToday && requestedTrip && target < kolkataMinutes()) {
+    reason = `${time} has already passed today. Choose a later departure or another date.`
+  } else if (isToday && lastService && kolkataMinutes() > minutes(lastService.departs) && !nearby.length) {
+    reason = `This sample service runs from ${firstService?.departs} to ${lastService.departs}. No more buses are listed today.`
+  } else if (noNearbyService && firstService && target < minutes(firstService.departs)) {
+    reason = `This sample service runs from ${firstService.departs} to ${lastService?.departs}. The first bus is ${firstService.departs}; no bus is available within three hours of ${time}.`
+  } else if (lastService && target > minutes(lastService.departs)) {
+    reason = `This sample service runs from ${firstService?.departs} to ${lastService.departs}. No more buses are listed today.`
+  } else if (requestedTrip && !exact) reason = `${time} is full or does not meet the accessibility requirements.`
   else if (exact) reason = `${time} is available.`
   if (earlier) reason += ` ${earlier.departs} has a free ramp bay.`
   else if (later) reason += ` ${later.departs} has a free ramp bay.`
-  return { exact, earlier, later, trips: sorted, reason }
+  return { exact, earlier, later, trips: nearby, reason }
 }
 

@@ -9,6 +9,7 @@ import { TrackPage } from './pages/TrackPage';
 import { TicketsPage } from './pages/TicketsPage';
 import { HelpPage } from './pages/HelpPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 export const App: React.FC = () => {
   return (
@@ -28,7 +29,7 @@ export const App: React.FC = () => {
             <Route path="tickets" element={<TicketsPage />} />
             <Route path="tickets/:id" element={<TicketsPage />} />
             <Route path="help" element={<HelpPage />} />
-            <Route path="profile" element={<SettingsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
 

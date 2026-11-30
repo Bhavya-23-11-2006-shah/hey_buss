@@ -37,7 +37,7 @@ export const TicketQRCode: React.FC<TicketQRCodeProps> = ({ data }) => {
         className="w-36 h-36 mx-auto block"
       />
       <div className="text-center font-mono text-[10px] font-bold text-muted mt-1 uppercase tracking-wider">
-        Scan for Conductor Verification
+        Demo QR • Transit verification is not connected
       </div>
     </div>
   );

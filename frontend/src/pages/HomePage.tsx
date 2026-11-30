@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { apiClient } from '../api/client';
+import { formatTravelDate, getKolkataTime, getKolkataToday, getNextDemoDeparture, toMinutes } from '../utils/schedule';
 import { Button } from '../components/ui/Button';
 import { StatTile } from '../components/ui/StatTile';
 import { RouteBadge } from '../components/ui/RouteBadge';
@@ -10,37 +10,32 @@ import {
   MicIcon,
   LocationIcon,
 } from '../components/Icons';
-import {
-  speakText,
-  vibrateDevice,
-  isSpeechRecognitionSupported,
-  createSpeechRecognizer,
-} from '../utils/speech';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const profile = useStore((state) => state.profile);
-  const sessionId = useStore((state) => state.sessionId);
   const activeBooking = useStore((state) => state.activeBooking);
-  const setActiveBooking = useStore((state) => state.setActiveBooking);
-  const setBookingTimestamp = useStore((state) => state.setBookingTimestamp);
-  const setDestinationBoardText = useStore((state) => state.setDestinationBoardText);
-  const activeRoute = activeBooking?.tripId.startsWith('HB-9') ? 'A4' : 'S12';
+  const voiceStatus = useStore((state) => state.voiceStatus);
+  const destinationBoardText = useStore((state) => state.destinationBoardText);
+  const voiceTranscript = useStore((state) => state.voiceTranscript);
+  const activeRoute = activeBooking?.route || (activeBooking?.tripId.startsWith('HB-9') ? 'A4' : 'S12');
+  const bookingIsCurrent = Boolean(activeBooking && !['CANCELLED', 'COMPLETED'].includes(activeBooking.status) && (
+    !activeBooking.travelDate || activeBooking.travelDate > getKolkataToday() || (
+      activeBooking.travelDate === getKolkataToday() && toMinutes(activeBooking.departs) >= toMinutes(getKolkataTime())
+    )
+  ));
 
-  const [isListening, setIsListening] = useState(false);
-  const [listeningTranscript, setListeningTranscript] = useState('');
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const recognitionRef = useRef<ReturnType<typeof createSpeechRecognizer>>(null);
-  const voiceSessionActiveRef = useRef(false);
-  const voiceProcessingRef = useRef(false);
+  const [nextService, setNextService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+  const isListening = ['permission', 'listening', 'processing'].includes(voiceStatus);
+  const listeningTranscript = voiceTranscript || (/^(LISTENING|HEARING):/.test(destinationBoardText) ? destinationBoardText : '');
+  const voiceError = voiceStatus === 'error' ? destinationBoardText : null;
 
-  useEffect(() => () => {
-    const cancelSpeech = voiceSessionActiveRef.current;
-    voiceSessionActiveRef.current = false;
-    voiceProcessingRef.current = false;
-    recognitionRef.current?.abort();
-    if (cancelSpeech) window.speechSynthesis?.cancel();
-  }, []);
+  useEffect(() => {
+    const refresh = () => setNextService(getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+    refresh();
+    const interval = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(interval);
+  }, [profile.needs]);
 
   // Quick destinations (real Kolkata copy)
   const quickDestinations = [
@@ -56,148 +51,11 @@ export const HomePage: React.FC = () => {
     '“Emergency SOS”',
   ];
 
-  // Voice handler
   const handleTalk = () => {
-    vibrateDevice(80);
-    if (!isSpeechRecognitionSupported()) {
-      setVoiceError('Voice recognition is unavailable in this browser. Use “Book a Bus” to select stops manually.');
-      return;
-    }
-
-    if (isListening) {
-      voiceSessionActiveRef.current = false;
-      recognitionRef.current?.stop();
-      recognitionRef.current = null;
-      setIsListening(false);
-      window.speechSynthesis?.cancel();
-      return;
-    }
-
-    setVoiceError(null);
-    voiceSessionActiveRef.current = true;
-    voiceProcessingRef.current = true;
-    const rec = createSpeechRecognizer(
-      profile.language,
-      async (transcript) => {
-        if (voiceProcessingRef.current) return;
-        voiceProcessingRef.current = true;
-        recognitionRef.current?.stop();
-        setVoiceError(null);
-        setListeningTranscript(transcript);
-        setDestinationBoardText(`LISTENING: "${transcript}"`);
-        const resumeListening = () => {
-          voiceProcessingRef.current = false;
-          if (!voiceSessionActiveRef.current) return;
-          window.setTimeout(() => {
-            const current = recognitionRef.current;
-            if (!current || !voiceSessionActiveRef.current) return;
-            try { current.start(); setIsListening(true); } catch { /* already listening */ }
-          }, 300);
-        };
-
-        try {
-          const res = await apiClient.sendVoiceIntent(transcript, sessionId, profile);
-          setDestinationBoardText(res.spokenReply);
-
-          if (res.uiAction.type === 'SHOW_TRIPS' && res.uiAction.trips) {
-            voiceSessionActiveRef.current = false;
-            recognitionRef.current?.stop();
-            speakText(res.spokenReply, profile.language);
-            navigate('/app/book', { state: { voiceResponse: res } });
-          } else if (res.uiAction.type === 'ASK_CONFIRM' && res.uiAction.trips) {
-            speakText(res.spokenReply, profile.language, resumeListening);
-          } else if (res.uiAction.type === 'BOOKED' && res.uiAction.booking) {
-            voiceSessionActiveRef.current = false;
-            recognitionRef.current?.stop();
-            speakText(res.spokenReply, profile.language);
-            setActiveBooking(res.uiAction.booking);
-            setBookingTimestamp(Date.now());
-            navigate('/app/tickets');
-          } else if (res.uiAction.type === 'SHOW_TRACKING') {
-            voiceSessionActiveRef.current = false;
-            recognitionRef.current?.stop();
-            speakText(res.spokenReply, profile.language);
-            navigate(activeBooking ? '/app/tickets' : '/app/track');
-          } else if (res.uiAction.type === 'SOS') {
-            voiceSessionActiveRef.current = false;
-            recognitionRef.current?.stop();
-            speakText(res.spokenReply, profile.language);
-            try {
-              const result = await apiClient.sendSos(activeBooking?.id, null, null, profile);
-              const message = result.mocked
-                ? 'Demo SOS only: no staff or emergency service was contacted.'
-                : 'SOS alert posted to the Hey Buss server. Emergency services were not contacted.';
-              setDestinationBoardText(message);
-              speakText(message, profile.language);
-            } catch {
-              const message = 'Hey Buss could not confirm the SOS alert. Contact emergency services directly.';
-              setDestinationBoardText(message);
-              speakText(message, profile.language);
-            }
-          } else {
-            speakText(res.spokenReply, profile.language, resumeListening);
-          }
-        } catch {
-          const message = 'Could not process voice request. Please try again.';
-          setDestinationBoardText(message);
-          speakText(message, profile.language, resumeListening);
-        } finally {
-          if (!voiceSessionActiveRef.current) voiceProcessingRef.current = false;
-        }
-      },
-      (error) => {
-        if (error !== 'no-speech' && error !== 'aborted') {
-          voiceSessionActiveRef.current = false;
-          recognitionRef.current = null;
-          setIsListening(false);
-        }
-        if (error !== 'no-speech' && error !== 'aborted') {
-          setVoiceError(error === 'not-allowed'
-            ? 'Microphone access is blocked. Allow microphone access in your browser, then try again.'
-            : `Voice recognition stopped (${error}). Try again or use “Book a Bus”.`);
-        }
-      },
-      () => {
-        if (voiceSessionActiveRef.current && !voiceProcessingRef.current) {
-          window.setTimeout(() => {
-            try { rec?.start(); setIsListening(true); } catch { /* already listening */ }
-          }, 300);
-        } else if (!voiceSessionActiveRef.current) {
-          recognitionRef.current = null;
-          setIsListening(false);
-        }
-      },
-      true
-    );
-
-    if (rec) {
-      try {
-        setVoiceError(null);
-        recognitionRef.current = rec;
-        rec.start();
-        setIsListening(true);
-        const msg = profile.language === 'hi'
-          ? 'हे बस कहकर बोलें। मैं आपकी यात्रा के दौरान सुनता रहूँगा।'
-          : 'Say Hey Buss, then tell me what you need. I will keep listening until your request is complete.';
-        setDestinationBoardText(msg);
-        rec.stop();
-        speakText(msg, profile.language, () => {
-          voiceProcessingRef.current = false;
-          if (!voiceSessionActiveRef.current) return;
-          try { rec.start(); } catch { /* already listening */ }
-        });
-      } catch {
-        voiceSessionActiveRef.current = false;
-        voiceProcessingRef.current = false;
-        recognitionRef.current = null;
-        setIsListening(false);
-        setVoiceError('Could not start the microphone. Allow access in your browser, then try again.');
-      }
-    }
+    window.dispatchEvent(new Event(isListening ? 'hey-buss:stop-voice' : 'hey-buss:start-voice'));
   };
 
   const handleQuickBook = (dest: string) => {
-    vibrateDevice(60);
     navigate('/app/book', { state: { destination: dest } });
   };
 
@@ -253,23 +111,27 @@ export const HomePage: React.FC = () => {
         >
           <MicIcon size={36} />
           <span className="text-sm font-black uppercase tracking-wider">
-            {isListening ? 'Listening' : 'Talk'}
+            {voiceStatus === 'permission' ? 'Starting…' : isListening ? 'Stop' : 'Talk'}
           </span>
         </button>
 
         <p role="status" className="text-sm font-semibold text-cobalt">
-          {isListening ? 'Hands-free session active — say “Hey Buss” and continue speaking.' : 'One tap starts the session; no need to tap again between answers.'}
+          {voiceStatus === 'permission' ? 'Starting microphone. Allow access if your browser asks.' : isListening ? 'Hands-free session active — say “Hey Buss” and continue speaking.' : 'One tap starts the session; no need to tap again between answers.'}
         </p>
 
         {listeningTranscript && (
-          <p className="text-sm font-mono text-ink bg-white p-2 rounded border border-neutral-300 max-w-sm mx-auto">
+          <p aria-live="polite" className="text-sm font-mono text-ink bg-white p-2 rounded border border-neutral-300 max-w-sm mx-auto">
             "{listeningTranscript}"
           </p>
         )}
         {voiceError && (
-          <p role="alert" className="mx-auto max-w-lg rounded-btn border border-amber-300 bg-amber-50 p-3 text-left text-sm font-semibold text-amber-950">
-            {voiceError}
-          </p>
+          <div role="alert" className="mx-auto max-w-lg rounded-btn border border-amber-300 bg-amber-50 p-3 text-left text-sm font-semibold text-amber-950 space-y-3">
+            <p>{voiceError}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={handleTalk} className="min-h-[44px] px-4 rounded-btn bg-cobalt text-white font-bold">Retry voice</button>
+              <button type="button" onClick={() => navigate('/app/book')} className="min-h-[44px] px-4 rounded-btn border border-cobalt text-cobalt font-bold">Type instead</button>
+            </div>
+          </div>
         )}
       </section>
 
@@ -277,19 +139,19 @@ export const HomePage: React.FC = () => {
       <section aria-label="Upcoming or active ride" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-ink">
-            {activeBooking && activeBooking.status !== 'CANCELLED' ? 'Your Active Ride' : 'Next Scheduled Accessible Service'}
+            {bookingIsCurrent ? 'Your Active Ride' : 'Next Scheduled Accessible Service'}
           </h2>
-          <RouteBadge route={activeBooking ? activeRoute : 'S12'} />
+          <RouteBadge route={bookingIsCurrent && activeBooking ? (activeBooking.route || activeRoute) : nextService.route} />
         </div>
 
-        {activeBooking && activeBooking.status !== 'CANCELLED' ? (
+        {bookingIsCurrent && activeBooking ? (
           <div className="card p-5 border-2 border-cobalt shadow-md space-y-4">
             <div className="flex items-baseline justify-between">
               <div>
                 <div className="text-xl font-black text-ink">
                   {activeBooking.from} → {activeBooking.to}
                 </div>
-                <div className="text-xs text-muted">Route {activeRoute} • Trip {activeBooking.tripId}</div>
+                <div className="text-xs text-muted">Route {activeBooking.route || activeRoute} • Trip {activeBooking.tripId}</div>
               </div>
               <div className="text-right">
                 <div className="text-2xl font-mono font-black text-ink tabular">{activeBooking.departs}</div>
@@ -298,7 +160,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-neutral-200">
-                <span className="text-xs text-muted">Assistance details are attached to this demo booking.</span>
+                <span className="text-xs text-muted">Travel date: {activeBooking.travelDate ? formatTravelDate(activeBooking.travelDate) : formatTravelDate(getKolkataToday())}</span>
               <Button size="sm" variant="primary" onClick={() => navigate('/app/tickets')}>
                 View Pass & Track →
               </Button>
@@ -308,12 +170,12 @@ export const HomePage: React.FC = () => {
           <div className="card p-5 space-y-3">
             <div className="flex items-baseline justify-between">
               <div>
-                <div className="text-lg font-bold text-ink">Esplanade → Salt Lake Sector V</div>
-                <div className="text-xs text-muted">Sample route • Search for current availability</div>
+                <div className="text-lg font-bold text-ink">{nextService.from} → {nextService.to}</div>
+                <div className="text-xs text-muted">Sample service hours 08:30–10:10 (24-hour time)</div>
               </div>
               <div className="text-right">
-                <span className="text-xl font-mono font-bold text-ink tabular">Next: 09:00</span>
-                <span className="block text-xs font-bold text-success">On Schedule</span>
+                <span className="text-xl font-mono font-bold text-ink tabular">{nextService.isTomorrow ? 'No more buses today' : 'Next today'}: {nextService.departs}</span>
+                <span className="block text-xs font-bold text-ink">{formatTravelDate(nextService.date)} · Route {nextService.route} · sample timetable</span>
               </div>
             </div>
             <Button
@@ -360,7 +222,7 @@ export const HomePage: React.FC = () => {
       <section aria-label="Kolkata network status" className="grid grid-cols-3 gap-3">
         <StatTile label="Sample Routes" value="2" subtext="Demo schedule" />
         <StatTile label="Stops Listed" value="8" subtext="Kolkata demo data" />
-        <StatTile label="Trip Status" value="Live" subtext="From connected backend" />
+        <StatTile label="Trip Status" value="Demo" subtext="Sample timetable; check availability" />
       </section>
 
       {/* 4-Phrase Voice Cheat Sheet */}

@@ -8,6 +8,10 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
+      - key: SERVICE_MODE
+        value: production
+      - key: FRONTEND_ORIGIN
+        value: https://hey-buss.vercel.app
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

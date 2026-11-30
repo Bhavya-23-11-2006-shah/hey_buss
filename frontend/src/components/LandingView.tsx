@@ -27,7 +27,7 @@ export const LandingView: React.FC = () => {
         </h1>
         <p className="text-xl max-w-xl mx-auto text-neutral-800 font-medium">
           Voice-first government bus booking built with and for disabled passengers.
-          No confusing apps, no rushing. The conductor is notified before you arrive.
+          No confusing apps, no rushing. Sample trips and tickets are saved in this browser.
         </p>
       </section>
 
@@ -96,7 +96,7 @@ export const LandingView: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold">Get a ticket</h3>
             <p className="text-neutral-700 text-base">
-              A high-contrast digital boarding pass confirms your seat with 30-second undo safety.
+              A high-contrast demo boarding pass stays saved in this browser.
             </p>
           </div>
 
@@ -106,7 +106,7 @@ export const LandingView: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold">A person is ready for you</h3>
             <p className="text-neutral-700 text-base">
-              The conductor is notified in advance to lower the ramp and assist you at the stop.
+              Assistance instructions appear on your local ticket; this demo does not notify bus staff.
             </p>
           </div>
         </div>
@@ -124,7 +124,7 @@ export const LandingView: React.FC = () => {
             </div>
             <h3 className="font-bold text-lg">Blind Mode</h3>
             <p className="text-sm text-neutral-700">
-              Auto-speaks every screen and lets you double-tap anywhere to speak.
+              Screen reader support and a Talk button for voice assistance.
             </p>
           </div>
 

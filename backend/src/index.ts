@@ -7,32 +7,56 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { Server } from 'socket.io'
 import { z } from 'zod'
-import { bookings, findAlternatives, isAccessible, stops, trips, minutes } from './store'
+import { bookings, findAlternatives, isAccessible, stops, trips, minutes, kolkataToday, kolkataMinutes } from './store'
 import { Booking, Profile, Trip } from './types'
 import { handleIntent } from './voice'
 import { MockSmsAdapter } from './sms'
+import { getServiceModeStatus, isSampleServiceMode } from './serviceMode'
 
 const app = express()
 const server = http.createServer(app)
-const io = new Server(server, { cors: { origin: process.env.FRONTEND_ORIGIN || '*', methods: ['GET', 'POST'] } })
+const configuredOrigins = process.env.FRONTEND_ORIGIN
+  ?.split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean)
+const allowedOrigins: string | string[] = configuredOrigins?.length
+  ? configuredOrigins
+  : process.env.NODE_ENV === 'production' ? [] : '*'
+const io = new Server(server, { cors: { origin: allowedOrigins, methods: ['GET', 'POST'] } })
 
 app.use(helmet({ contentSecurityPolicy: false }))
 app.set('trust proxy', 1)
-app.use(cors({ origin: process.env.FRONTEND_ORIGIN || '*' }))
+app.use(cors({ origin: allowedOrigins }))
 app.use(express.json({ limit: '32kb' }))
+
+app.use('/api', (_req, res, next) => {
+  if (isSampleServiceMode()) return next()
+  return res.status(503).json({
+    error: 'Live transit, booking, crew-alert, and emergency-alert providers are not configured. No service action was completed.',
+    code: 'PROVIDERS_NOT_CONFIGURED',
+  })
+})
 
 const profileSchema = z.object({
   name: z.string().min(1).max(80),
   language: z.enum(['en', 'hi', 'bn']),
-  needs: z.array(z.enum(['blind', 'deaf', 'wheelchair'])),
+  needs: z.array(z.enum(['blind', 'deaf', 'wheelchair'])).max(3),
   howToHelp: z.array(z.string().max(120)).max(10),
 })
-const bookingBody = z.object({ tripId: z.string(), from: z.string().min(1), to: z.string().min(1), profile: profileSchema })
+const bookingBody = z.object({
+  tripId: z.string(),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+    const date = new Date(`${value}T12:00:00Z`)
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  }, 'Invalid travel date').optional(),
+  profile: profileSchema,
+})
 const eventBody = z.object({ type: z.enum(['AT_STOP', 'BUS_HERE', 'ASSISTING', 'TAKE_NEXT']) })
 const sms = new MockSmsAdapter()
-const bookingCreatedAt = new Map<string, number>()
 
-app.get('/health', (_req, res) => res.json({ ok: true }))
+app.get('/health', (_req, res) => res.json({ ok: true, service: getServiceModeStatus() }))
 app.get('/api/stops', (_req, res) => res.json(stops))
 
 app.get('/api/trips/search', (req, res) => {
@@ -43,11 +67,18 @@ app.get('/api/trips/search', (req, res) => {
   if (!parsedNeeds.success) return res.status(400).json({ error: 'Invalid needs' })
   const from = typeof req.query.from === 'string' ? req.query.from : undefined
   const to = typeof req.query.to === 'string' ? req.query.to : undefined
-  res.json(findAlternatives(time.data, parsedNeeds.data, from, to))
+  const travelDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(req.query.travelDate)
+  if (req.query.travelDate && !travelDate.success) return res.status(400).json({ error: 'Invalid travel date' })
+  if (travelDate.success && (Number.isNaN(Date.parse(`${travelDate.data}T12:00:00Z`)) || new Date(`${travelDate.data}T12:00:00Z`).toISOString().slice(0, 10) !== travelDate.data)) {
+    return res.status(400).json({ error: 'Invalid travel date' })
+  }
+  res.json(findAlternatives(time.data, parsedNeeds.data, from, to, travelDate.success ? travelDate.data : undefined))
 })
 
 function emitBooking(booking: Booking) {
-  io.emit('booking:updated', booking)
+  // Passenger profile and assistance details must never go to every connected socket.
+  // Per-booking realtime delivery stays disabled until authenticated private rooms exist.
+  void booking
 }
 
 function nextAccessibleTrip(current: Trip, profile: Profile): Trip | null {
@@ -64,6 +95,7 @@ app.post('/api/bookings', (req, res) => {
   const parsed = bookingBody.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Invalid booking data' })
   const trip = trips.find(t => t.id === parsed.data.tripId)
+  const travelDate = parsed.data.travelDate || kolkataToday()
   if (!trip || trip.status === 'FULL' || trip.status === 'CANCELLED') {
     return res.status(409).json({ error: 'Trip is not available' })
   }
@@ -73,6 +105,9 @@ app.post('/api/bookings', (req, res) => {
   if (!isAccessible(trip, parsed.data.profile.needs)) {
     return res.status(409).json({ error: 'Trip is not accessible' })
   }
+  if (travelDate < kolkataToday() || (travelDate === kolkataToday() && minutes(trip.departs) < kolkataMinutes())) {
+    return res.status(409).json({ error: 'This departure has already passed. Choose a later bus or travel date.' })
+  }
 
   if (parsed.data.profile.needs.includes('wheelchair')) {
     if (trip.baysFree <= 0) return res.status(409).json({ error: 'No wheelchair bay available' })
@@ -81,10 +116,16 @@ app.post('/api/bookings', (req, res) => {
   const id = `B-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`
   const booking: Booking = {
     id, tripId: trip.id, from: parsed.data.from, to: parsed.data.to,
-    departs: trip.departs, status: 'CONFIRMED', profile: parsed.data.profile
+    departs: trip.departs, status: 'CONFIRMED', profile: parsed.data.profile,
+    route: trip.route,
+    travelDate,
+    vehicleNumber: trip.vehicleNumber || 'Not assigned in demo',
+    bayLabel: parsed.data.profile.needs.includes('wheelchair')
+      ? 'Accessible ramp bay reserved (demo; bay number is not assigned)'
+      : 'No wheelchair bay requested',
+    fareLabel: 'Fare paid on board (demo)',
   }
   bookings.set(id, booking)
-  bookingCreatedAt.set(id, Date.now())
   emitBooking(booking)
   res.status(201).json(booking)
 })
@@ -128,10 +169,6 @@ app.post('/api/bookings/:id/event', (req, res) => {
 app.post('/api/bookings/:id/undo', (req, res) => {
   const booking = bookings.get(req.params.id)
   if (!booking) return res.status(404).json({ error: 'Booking not found' })
-  const timestamp = bookingCreatedAt.get(booking.id)
-  if (!timestamp || Date.now() - timestamp > 30000) {
-    return res.status(409).json({ error: 'Undo window has expired' })
-  }
   if (booking.status !== 'CANCELLED') {
     if (booking.profile.needs.includes('wheelchair')) {
       const trip = trips.find(t => t.id === booking.tripId)
@@ -139,6 +176,7 @@ app.post('/api/bookings/:id/undo', (req, res) => {
     }
   }
   booking.status = 'CANCELLED'
+  booking.message = 'Booking cancelled by the passenger.'
   bookings.set(booking.id, booking)
   emitBooking(booking)
   res.json(booking)
@@ -168,9 +206,8 @@ app.post('/api/sos', async (req, res) => {
     lng: parsed.data.lng,
     howToHelp: booking?.profile.howToHelp || parsed.data.howToHelp || [],
   }
-  io.emit('sos:raised', payload)
   void sms.send(payload).catch(error => console.error('SOS notification adapter failed', error))
-  res.json({ ok: true, locationAvailable: payload.lat !== null })
+  res.json({ ok: true, mocked: true, locationAvailable: payload.lat !== null })
 })
 
 app.post('/api/demo/delay', (_req, res) => {
@@ -231,10 +268,7 @@ app.post('/api/voice/intent', async (req, res) => {
   if (hits.length >= 12) return res.status(429).json({ error: 'Please wait before trying again' })
   hits.push(now)
   voiceWindow.set(rateKey, hits)
-  const result = await handleIntent(voiceRequest.transcript!, voiceRequest.sessionId!, voiceRequest.profile!, booking => {
-    bookingCreatedAt.set(booking.id, Date.now())
-    emitBooking(booking)
-  })
+  const result = await handleIntent(voiceRequest.transcript!, voiceRequest.sessionId!, voiceRequest.profile!, emitBooking)
   res.json(result)
 })
 
@@ -246,25 +280,29 @@ app.post('/api/conductor/auth', (req, res) => {
 })
 
 const publicDir = path.join(__dirname, '..', 'public')
-app.use(express.static(publicDir))
-app.get('/conductor', (_req, res) => res.sendFile(path.join(publicDir, 'conductor.html')))
-app.get('/admin', (_req, res) => res.sendFile(path.join(publicDir, 'admin.html')))
-app.get('/test', (_req, res) => res.sendFile(path.join(publicDir, 'test.html')))
+if (isSampleServiceMode()) {
+  app.use(express.static(publicDir))
+  app.get('/conductor', (_req, res) => res.sendFile(path.join(publicDir, 'conductor.html')))
+  app.get('/admin', (_req, res) => res.sendFile(path.join(publicDir, 'admin.html')))
+  app.get('/test', (_req, res) => res.sendFile(path.join(publicDir, 'test.html')))
+}
 
-let stopIndex = 0
-setInterval(() => {
-  stopIndex = (stopIndex + 1) % stops.length
-  for (const trip of trips.filter(t => t.status !== 'CANCELLED')) {
-    const stopsAway = (stopIndex + trips.indexOf(trip)) % 6
-    io.emit('bus:position', {
-      tripId: trip.id,
-      lat: stops[(stopIndex + trips.indexOf(trip)) % stops.length].lat,
-      lng: stops[(stopIndex + trips.indexOf(trip)) % stops.length].lng,
-      stopsAway,
-      etaMin: stopsAway * 3 + trip.delayMin,
-    })
-  }
-}, 2000)
+if (isSampleServiceMode()) {
+  let stopIndex = 0
+  setInterval(() => {
+    stopIndex = (stopIndex + 1) % stops.length
+    for (const trip of trips.filter(t => t.status !== 'CANCELLED')) {
+      const stopsAway = (stopIndex + trips.indexOf(trip)) % 6
+      io.emit('bus:position', {
+        tripId: trip.id,
+        lat: stops[(stopIndex + trips.indexOf(trip)) % stops.length].lat,
+        lng: stops[(stopIndex + trips.indexOf(trip)) % stops.length].lng,
+        stopsAway,
+        etaMin: stopsAway * 3 + trip.delayMin,
+      })
+    }
+  }, 2000)
+}
 
 const port = Number(process.env.PORT || 4000)
 server.listen(port, '0.0.0.0', () => {

@@ -4,7 +4,6 @@ import { Header } from '../Header';
 import { DestinationBoard } from '../DestinationBoard';
 import { SosButton } from '../SosButton';
 import { DisplaySettingsBar } from '../ui/DisplaySettingsBar';
-import { UndoToast } from '../UndoToast';
 import {
   HomeIcon,
   BookIcon,
@@ -32,30 +31,14 @@ export const AppShell: React.FC = () => {
   const setActiveBooking = useStore((state) => state.setActiveBooking);
   const setBookingTimestamp = useStore((state) => state.setBookingTimestamp);
   const setDestinationBoardText = useStore((state) => state.setDestinationBoardText);
+  const setVoiceStatus = useStore((state) => state.setVoiceStatus);
+  const setVoiceTranscript = useStore((state) => state.setVoiceTranscript);
   const isScreenFlashing = useStore((state) => state.isScreenFlashing);
 
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const voiceSessionActiveRef = useRef(false);
   const voiceProcessingRef = useRef(false);
-
-  // Blind mode: double tap anywhere to talk
-  const lastTapRef = useRef<number>(0);
-
-  const handleGlobalTouch = (event: React.TouchEvent<HTMLDivElement>) => {
-    if (!profile.needs.includes('blind')) return;
-    const now = event.timeStamp;
-    const timespan = now - lastTapRef.current;
-    if (timespan < 350 && timespan > 50) {
-      vibrateDevice([120, 60, 120]);
-      if (isListening) {
-        stopVoice();
-      } else {
-        startVoice();
-      }
-    }
-    lastTapRef.current = now;
-  };
 
   // Announce page change to screen reader & TTS in Blind mode
   useEffect(() => {
@@ -89,15 +72,18 @@ export const AppShell: React.FC = () => {
   useEffect(() => () => {
     voiceSessionActiveRef.current = false;
     voiceProcessingRef.current = false;
+    setVoiceStatus('idle');
     recognitionRef.current?.abort();
     window.speechSynthesis?.cancel();
-  }, []);
+  }, [setVoiceStatus]);
 
   // Voice handler
   const processVoiceTranscript = async (transcript: string) => {
     if (!transcript.trim()) return;
     if (voiceProcessingRef.current) return;
     voiceProcessingRef.current = true;
+    setVoiceTranscript(transcript.trim());
+    setVoiceStatus('processing');
     recognitionRef.current?.stop();
     setDestinationBoardText(`LISTENING: "${transcript}"`);
 
@@ -116,6 +102,7 @@ export const AppShell: React.FC = () => {
       const resumeListening = () => {
         voiceProcessingRef.current = false;
         if (!voiceSessionActiveRef.current) return;
+        setVoiceStatus('listening');
         window.setTimeout(() => {
           const current = recognitionRef.current;
           if (!current || !voiceSessionActiveRef.current) return;
@@ -125,49 +112,44 @@ export const AppShell: React.FC = () => {
 
       if (response.uiAction.type === 'SHOW_TRIPS' && response.uiAction.trips) {
         voiceSessionActiveRef.current = false;
+        recognitionRef.current?.stop();
+        setVoiceStatus('done');
         speakText(response.spokenReply, profile.language);
         navigate('/app/book', { state: { voiceResponse: response } });
       } else if (response.uiAction.type === 'ASK_CONFIRM' && response.uiAction.trips) {
         speakText(response.spokenReply, profile.language, resumeListening);
       } else if (response.uiAction.type === 'BOOKED' && response.uiAction.booking) {
         voiceSessionActiveRef.current = false;
+        recognitionRef.current?.stop();
+        setVoiceStatus('done');
         speakText(response.spokenReply, profile.language);
         setActiveBooking(response.uiAction.booking);
         setBookingTimestamp(Date.now());
         navigate('/app/tickets');
       } else if (response.uiAction.type === 'SHOW_TRACKING') {
         voiceSessionActiveRef.current = false;
+        recognitionRef.current?.stop();
+        setVoiceStatus('done');
         speakText(response.spokenReply, profile.language);
         navigate(useStore.getState().activeBooking ? '/app/tickets' : '/app/track');
       } else if (response.uiAction.type === 'SOS') {
         voiceSessionActiveRef.current = false;
-        speakText(response.spokenReply, profile.language);
-        try {
-          const booking = useStore.getState().activeBooking;
-          const result = await apiClient.sendSos(booking?.id, null, null, profile);
-          const message = result.mocked
-            ? 'Demo SOS only: no staff or emergency service was contacted.'
-            : 'SOS alert posted to the Hey Buss server. Emergency services were not contacted.';
-          setDestinationBoardText(message);
-          speakText(message, profile.language);
-        } catch {
-          const message = 'Hey Buss could not confirm the SOS alert. Contact emergency services directly.';
-          setDestinationBoardText(message);
-          speakText(message, profile.language);
-        }
+        recognitionRef.current?.stop();
+        setVoiceStatus('done');
+        setDestinationBoardText('Open SOS confirmation. This demo does not contact emergency services.');
+        speakText('I opened the SOS confirmation. Please confirm on screen to send a demo alert. If you are in immediate danger, call 112.', profile.language);
+        window.dispatchEvent(new Event('hey-buss:request-sos'));
       } else {
         speakText(response.spokenReply, profile.language, resumeListening);
       }
     } catch (err) {
       console.warn('Voice processing error:', err);
       const errMsg = 'Sorry, could not process voice request. Please try again.';
+      voiceSessionActiveRef.current = false;
+      recognitionRef.current?.abort();
       setDestinationBoardText(errMsg);
-      speakText(errMsg, profile.language, () => {
-        voiceProcessingRef.current = false;
-        if (voiceSessionActiveRef.current) {
-          try { recognitionRef.current?.start(); } catch { /* already listening */ }
-        }
-      });
+      setVoiceStatus('error');
+      speakText(errMsg, profile.language);
     } finally {
       if (!voiceSessionActiveRef.current) voiceProcessingRef.current = false;
     }
@@ -179,6 +161,7 @@ export const AppShell: React.FC = () => {
       voiceSessionActiveRef.current = false;
       voiceProcessingRef.current = false;
       setIsListening(false);
+      setVoiceStatus('error');
       setDestinationBoardText('Speech recognition not supported in this browser. Please use keyboard or buttons.');
       return;
     }
@@ -190,30 +173,40 @@ export const AppShell: React.FC = () => {
 
       voiceSessionActiveRef.current = true;
       voiceProcessingRef.current = false;
+      setVoiceStatus('permission');
       const rec = createSpeechRecognizer(
         profile.language,
         (transcript) => {
           processVoiceTranscript(transcript);
         },
         (error) => {
-          if (error === 'no-speech' || error === 'aborted') return;
+          if (error === 'aborted') return;
           voiceSessionActiveRef.current = false;
           voiceProcessingRef.current = false;
           setIsListening(false);
-          setDestinationBoardText(error === 'not-allowed'
+          setVoiceStatus('error');
+          const message = error === 'not-allowed'
             ? 'Microphone access is blocked. Allow microphone access in your browser, then try again.'
-            : `Voice recognition stopped (${error}). Please try again or use the booking form.`);
+            : error === 'no-speech'
+              ? 'No speech was heard. Tap Retry voice or use the booking form to type your trip.'
+              : error === 'audio-capture'
+                ? 'No microphone was found. Connect a microphone, then retry or use the booking form.'
+                : `Voice recognition stopped (${error}). Retry voice or use the booking form.`;
+          setDestinationBoardText(message);
+          speakText(message, profile.language);
         },
         () => {
           if (voiceSessionActiveRef.current && !voiceProcessingRef.current) {
             window.setTimeout(() => {
-              try { rec?.start(); } catch { /* already listening */ }
+              try { rec?.start(); setVoiceStatus('listening'); } catch { /* already listening */ }
             }, 300);
           } else if (!voiceSessionActiveRef.current) {
             setIsListening(false);
           }
         },
-        true
+        true,
+        (interim) => setDestinationBoardText(`HEARING: "${interim}"`),
+        () => setVoiceStatus('listening')
       );
 
       if (rec) {
@@ -224,15 +217,20 @@ export const AppShell: React.FC = () => {
         setDestinationBoardText(listeningMsg);
       }
     } catch {
-        voiceSessionActiveRef.current = false;
-        voiceProcessingRef.current = false;
+      voiceSessionActiveRef.current = false;
+      voiceProcessingRef.current = false;
       setIsListening(false);
+      setVoiceStatus('error');
+      const message = 'Could not start the microphone. Check browser permission, then retry or use the booking form.';
+      setDestinationBoardText(message);
+      speakText(message, profile.language);
     }
   };
 
   const stopVoice = () => {
     voiceSessionActiveRef.current = false;
     voiceProcessingRef.current = false;
+    setVoiceStatus('idle');
     if (recognitionRef.current) {
       try { recognitionRef.current.abort(); } catch {}
       recognitionRef.current = null;
@@ -240,6 +238,17 @@ export const AppShell: React.FC = () => {
     window.speechSynthesis?.cancel();
     setIsListening(false);
   };
+
+  useEffect(() => {
+    const stop = () => stopVoice();
+    const start = () => startVoice();
+    window.addEventListener('hey-buss:stop-voice', stop);
+    window.addEventListener('hey-buss:start-voice', start);
+    return () => {
+      window.removeEventListener('hey-buss:stop-voice', stop);
+      window.removeEventListener('hey-buss:start-voice', start);
+    };
+  });
 
   const navItems = [
     { to: '/app', label: 'Home', icon: HomeIcon, end: true },
@@ -256,7 +265,6 @@ export const AppShell: React.FC = () => {
 
   return (
     <div
-      onTouchStart={handleGlobalTouch}
       className={`min-h-screen bg-white text-ink flex flex-col font-sans transition-colors duration-200 ${
         isScreenFlashing ? 'flash-alert' : ''
       }`}
@@ -363,71 +371,20 @@ export const AppShell: React.FC = () => {
       {/* Floating Emergency SOS Button on every page */}
       <SosButton floating={true} />
 
-      {/* 30-Second Booking Undo Toast */}
-      <UndoToast />
-
       {/* Mobile Fixed Bottom Tab Bar (under 768px) */}
       <nav
         aria-label="Mobile bottom navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-neutral-300 pb-safe shadow-lg"
       >
-        <div className="flex items-center justify-around px-2 py-1.5 relative">
-          {/* Home */}
-          <NavLink
-            to="/app"
-            end
-            className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`}
-            aria-label="Home"
-          >
-            <HomeIcon size={20} />
-            <span>Home</span>
-          </NavLink>
-
-          {/* Book */}
-          <NavLink
-            to="/app/book"
-            className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`}
-            aria-label="Book Bus"
-          >
-            <BookIcon size={20} />
-            <span>Book</span>
-          </NavLink>
-
-          {/* Center Raised Marigold Talk Button */}
-          <button
-            type="button"
-            onClick={isListening ? stopVoice : startVoice}
-            className={`-mt-6 w-14 h-14 rounded-full flex flex-col items-center justify-center border-2 border-white shadow-md text-ink transition-all active:scale-90 ${
-              isListening
-                ? 'bg-danger text-white animate-pulse'
-                : 'bg-marigold hover:brightness-105'
-            }`}
-            style={{ backgroundColor: isListening ? '#E5213B' : '#FFB800' }}
-            aria-label={isListening ? 'Stop listening' : 'Talk to Hey Buss'}
-          >
-            <MicIcon size={24} />
-            <span className="text-[10px] font-black uppercase tracking-tight">Talk</span>
-          </button>
-
-          {/* Track */}
-          <NavLink
-            to="/app/track"
-            className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`}
-            aria-label="Track Bus"
-          >
-            <MapIcon size={20} />
-            <span>Track</span>
-          </NavLink>
-
-          {/* Tickets */}
-          <NavLink
-            to="/app/tickets"
-            className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`}
-            aria-label="My Tickets"
-          >
-            <TicketIcon size={20} />
-            <span>Tickets</span>
-          </NavLink>
+        <div className="grid grid-cols-4 gap-1 px-2 py-1">
+          <NavLink to="/app" end className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Home"><HomeIcon size={20} /><span>Home</span></NavLink>
+          <NavLink to="/app/book" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Book a bus"><BookIcon size={20} /><span>Book</span></NavLink>
+          <NavLink to="/app/track" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Track bus"><MapIcon size={20} /><span>Track</span></NavLink>
+          <NavLink to="/app/tickets" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="My tickets"><TicketIcon size={20} /><span>Tickets</span></NavLink>
+          <NavLink to="/app/help" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Help"><HelpIcon size={20} /><span>Help</span></NavLink>
+          <NavLink to="/app/profile" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Passenger profile"><UserIcon size={20} /><span>Profile</span></NavLink>
+          <NavLink to="/app/settings" className={({ isActive }) => `nav-tab ${isActive ? 'active' : ''}`} aria-label="Settings"><SettingsIcon size={20} /><span>Settings</span></NavLink>
+          <button type="button" onClick={isListening ? stopVoice : startVoice} className={`nav-tab ${isListening ? 'active text-danger' : ''}`} aria-label={isListening ? 'Stop voice session' : 'Start voice session'}><MicIcon size={20} /><span>{isListening ? 'Stop' : 'Talk'}</span></button>
         </div>
       </nav>
     </div>

@@ -176,7 +176,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold text-ink">Get your boarding pass</h3>
             <p className="text-sm text-muted">
-              A booking QR and a 30-second cancellation window. The map shows simulated backend bus positions.
+              Review a demo boarding pass, then cancel from Tickets at any time. Sample bus positions may be simulated.
             </p>
           </div>
 
@@ -184,9 +184,9 @@ export const LandingPage: React.FC = () => {
             <div className="w-10 h-10 rounded-btn bg-surface text-ink flex items-center justify-center font-black text-lg border border-neutral-300">
               4
             </div>
-            <h3 className="text-lg font-bold text-ink">A person is waiting</h3>
+            <h3 className="text-lg font-bold text-ink">Review your saved trip</h3>
             <p className="text-sm text-muted">
-              Your assistance instructions are stored with your booking for the demo conductor page.
+              Your assistance profile and ticket stay in this browser. The demo does not notify bus staff.
             </p>
           </div>
         </div>
@@ -208,7 +208,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-lg text-ink">Blind & Low Vision</h3>
             <p className="text-sm text-muted">
-              Double-tap anywhere to speak. Screen reads aloud every update automatically.
+              Start voice with Talk. The screen can read key updates aloud when this mode is enabled.
             </p>
           </div>
 
@@ -218,7 +218,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-lg text-ink">Deaf & Hard of Hearing</h3>
             <p className="text-sm text-muted">
-              Full visual captions, haptic vibrations, screen flash alerts, and conductor phrase cards.
+              Visual captions, optional vibration and screen flash alerts, and phrase cards for in-person communication.
             </p>
           </div>
 
@@ -228,7 +228,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-lg text-ink">Wheelchair Users</h3>
             <p className="text-sm text-muted">
-              Guaranteed low-floor ramp buses only. Live count of open bay slots per bus.
+              The sample schedule lists ramp and wheelchair bay information when available.
             </p>
           </div>
 
@@ -238,7 +238,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-lg text-ink">Speech & Mobility</h3>
             <p className="text-sm text-muted">
-              Type-to-speak phrases, 1-tap quick destinations, and 2-second emergency SOS.
+              Type-to-speak phrases, quick destinations, and a confirm-before-send SOS demo alert.
             </p>
           </div>
         </div>
@@ -248,7 +248,7 @@ export const LandingPage: React.FC = () => {
       <section aria-label="System stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile label="Sample Fleet" value="6 Trips" subtext="In-memory demo schedule" />
         <StatTile label="Stops Listed" value="8" subtext="Kolkata sample locations" />
-        <StatTile label="Undo Window" value="30 Sec" subtext="For new bookings" />
+        <StatTile label="Ticket History" value="On Device" subtext="Saved in this browser" />
         <StatTile label="Accessibility" value="Tools" subtext="Screen reader and text support" />
       </section>
 
@@ -262,10 +262,10 @@ export const LandingPage: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center gap-2 font-bold text-ink">
               <CheckIcon size={18} className="text-success" />
-              <span>Direct Conductor Link</span>
+              <span>Clear demo status</span>
             </div>
             <p className="text-sm text-muted">
-              Your assistance profile is included with the booking and shown on the demo conductor page.
+              The ticket shows the selected route, date, and assistance details saved in this browser.
             </p>
           </div>
 
@@ -291,11 +291,11 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Sample Passenger Ticket Beside Conductor Card */}
+      {/* Sample ticket preview */}
       <section className="space-y-4" aria-label="Sample ticket preview">
         <div className="text-center space-y-1">
-          <h2 className="text-2xl font-bold text-ink">What Both Sides See</h2>
-          <p className="text-sm text-muted">Real-time mutual awareness between passenger and crew.</p>
+          <h2 className="text-2xl font-bold text-ink">What your ticket shows</h2>
+          <p className="text-sm text-muted">The QR code is a demo visual and is not connected to transit verification.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -315,17 +315,10 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Conductor Card Sample */}
           <div className="card p-5 border-2 border-neutral-300 bg-surface space-y-3">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
-              <span className="text-xs font-bold uppercase text-muted">Conductor Dashboard View</span>
-              <span className="text-xs font-bold text-success uppercase">Alert Received</span>
-            </div>
-            <div className="text-lg font-bold text-ink">Passenger: Unknown Passenger</div>
-            <div className="text-xs font-mono text-muted">Boarding at: Howrah Station Bay 1</div>
-            <div className="p-3 bg-amber-50 text-amber-900 border border-amber-200 rounded-btn text-xs font-bold">
-              ACTION: Prepare wheelchair ramp • 1 wheelchair bay reserved onboard.
-            </div>
+            <span className="text-xs font-bold uppercase text-muted">Saved on this device</span>
+            <p className="text-sm font-bold text-ink">Your ticket and profile remain available in this browser after refresh.</p>
+            <p className="text-xs text-muted">No real bus crew or emergency service is contacted by this demo.</p>
           </div>
         </div>
       </section>

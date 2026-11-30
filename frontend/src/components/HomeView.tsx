@@ -305,7 +305,7 @@ export const HomeView: React.FC = () => {
               </div>
               <div className="text-sm font-semibold text-transit-green flex items-center gap-1.5">
                 <CheckIcon size={16} />
-                <span>Status: {activeBooking.status} (Conductor notified)</span>
+                <span>Status: {activeBooking.status} (demo status)</span>
               </div>
               <button
                 type="button"
@@ -325,7 +325,7 @@ export const HomeView: React.FC = () => {
                 <div className="text-xl font-mono font-black">Next: 10:30</div>
               </div>
               <p className="text-xs text-neutral-500">
-                Low-floor government bus with 2 dedicated wheelchair bays and conductor assistance.
+                Sample bus entry with ramp and wheelchair bay information when listed.
               </p>
             </div>
           )}

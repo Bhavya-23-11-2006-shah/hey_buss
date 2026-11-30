@@ -24,15 +24,22 @@ interface AppState {
   selectedTrip: Trip | null;
   setSelectedTrip: (trip: Trip | null) => void;
   activeBooking: Booking | null;
+  bookingHistory: Booking[];
   setActiveBooking: (booking: Booking | null) => void;
+  emergencyPhone: string;
+  setEmergencyPhone: (phone: string) => void;
 
-  // Undo window (30 seconds)
+  // Timestamp retained for compatibility with earlier versions.
   bookingTimestamp: number | null;
   setBookingTimestamp: (ts: number | null) => void;
 
   // Dot-matrix destination board caption
   destinationBoardText: string;
   setDestinationBoardText: (text: string) => void;
+  voiceStatus: 'idle' | 'permission' | 'listening' | 'processing' | 'error' | 'done';
+  setVoiceStatus: (status: AppState['voiceStatus']) => void;
+  voiceTranscript: string;
+  setVoiceTranscript: (transcript: string) => void;
 
   // Alert flash for Deaf mode
   isScreenFlashing: boolean;
@@ -58,6 +65,8 @@ export const useStore = create<AppState>()(
       profile: DEFAULT_PROFILE,
       isOnboarded: false,
       shareLocationForSos: false,
+      emergencyPhone: '',
+      setEmergencyPhone: (phone) => set({ emergencyPhone: phone }),
       setShareLocationForSos: (enabled) => set({ shareLocationForSos: enabled }),
 
       setProfile: (updated) =>
@@ -96,13 +105,33 @@ export const useStore = create<AppState>()(
       setSelectedTrip: (trip) => set({ selectedTrip: trip }),
 
       activeBooking: null,
-      setActiveBooking: (booking) => set({ activeBooking: booking }),
+      bookingHistory: [],
+      setActiveBooking: (booking) => set((state) => {
+        if (!booking) return { activeBooking: null };
+        const existing = state.bookingHistory.find((item) => item.id === booking.id);
+        const normalized: Booking = {
+          ...existing,
+          ...booking,
+          travelDate: booking.travelDate || existing?.travelDate || new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kolkata',
+          }).format(new Date()),
+          route: booking.route || existing?.route || (booking.tripId.startsWith('HB-9') ? 'A4' : 'S12'),
+        };
+        const bookingHistory = existing
+          ? state.bookingHistory.map((item) => item.id === normalized.id ? normalized : item)
+          : [normalized, ...state.bookingHistory];
+        return { activeBooking: normalized, bookingHistory };
+      }),
 
       bookingTimestamp: null,
       setBookingTimestamp: (ts) => set({ bookingTimestamp: ts }),
 
       destinationBoardText: 'HEY BUSS - A BUS THAT IS READY FOR YOU',
       setDestinationBoardText: (text) => set({ destinationBoardText: text }),
+      voiceStatus: 'idle',
+      setVoiceStatus: (status) => set({ voiceStatus: status }),
+      voiceTranscript: '',
+      setVoiceTranscript: (transcript) => set({ voiceTranscript: transcript }),
 
       isScreenFlashing: false,
       triggerScreenFlash: () => {
@@ -119,6 +148,10 @@ export const useStore = create<AppState>()(
         profile: state.profile,
         isOnboarded: state.isOnboarded,
         shareLocationForSos: state.shareLocationForSos,
+        emergencyPhone: state.emergencyPhone,
+        activeBooking: state.activeBooking,
+        bookingHistory: state.bookingHistory,
+        bookingTimestamp: state.bookingTimestamp,
       }),
     }
   )

@@ -5,7 +5,6 @@ import { setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { BusPosition, Stop } from '../types';
-import { MOCK_STOPS } from '../api/client';
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -34,7 +33,7 @@ interface TrackingMapProps {
 
 export const TrackingMap: React.FC<TrackingMapProps> = ({
   busPosition,
-  stops = MOCK_STOPS,
+  stops = [],
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);

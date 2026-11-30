@@ -3,7 +3,7 @@ export interface SmsAdapter {
 }
 
 export class MockSmsAdapter implements SmsAdapter {
-  async send(payload: unknown): Promise<void> {
-    console.log(`Hey Buss mock SMS sent: ${JSON.stringify(payload)}`)
+  async send(_payload: unknown): Promise<void> {
+    console.info('Hey Buss sample SOS event was not delivered to staff or emergency services.')
   }
 }

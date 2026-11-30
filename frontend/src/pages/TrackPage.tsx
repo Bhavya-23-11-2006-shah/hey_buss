@@ -20,7 +20,7 @@ export const TrackPage: React.FC = () => {
   const activeBooking = useStore((state) => state.activeBooking);
   const setActiveBooking = useStore((state) => state.setActiveBooking);
   const profile = useStore((state) => state.profile);
-  const activeRoute = activeBooking?.tripId.startsWith('HB-9') ? 'A4' : 'S12';
+  const activeRoute = activeBooking?.route || (activeBooking?.tripId.startsWith('HB-9') ? 'A4' : 'S12');
   const setDestinationBoardText = useStore((state) => state.setDestinationBoardText);
 
   const [busPosition, setBusPosition] = useState<BusPosition | null>(null);
@@ -90,7 +90,7 @@ export const TrackPage: React.FC = () => {
       setLoadingEvent(type);
       vibrateDevice([100, 50, 100]);
 
-      const updated = await apiClient.sendBookingEvent(activeBooking.id, type);
+      const updated = await apiClient.sendBookingEvent(activeBooking, type);
       setActiveBooking(updated);
       const message = type === 'TAKE_NEXT'
         ? updated.status === 'REASSIGNED'
@@ -160,7 +160,7 @@ export const TrackPage: React.FC = () => {
             <div className="card overflow-hidden border border-neutral-300">
               <div className="p-3 bg-surface border-b border-neutral-300 text-xs font-bold text-muted flex justify-between">
                 <span>OpenFreeMap • Demo bus location</span>
-                <span>Updates every 2s</span>
+                <span>Sample location feed</span>
               </div>
               <Suspense
                 fallback={
@@ -169,22 +169,28 @@ export const TrackPage: React.FC = () => {
                   </div>
                 }
               >
-                <TrackingMap busPosition={busPosition} stops={mapStops} />
+                {mapStops.length > 0 || busPosition ? (
+                  <TrackingMap busPosition={busPosition} stops={mapStops} />
+                ) : (
+                  <p className="p-6 text-sm font-semibold text-ink" role="status">
+                    No authorized transit location feed is available. No vehicle position is being shown.
+                  </p>
+                )}
               </Suspense>
             </div>
           ) : (
             <div className="card p-6 bg-surface border border-neutral-300 space-y-3">
-              <h2 className="text-lg font-bold text-ink">Text-Only Live Transit Position</h2>
+              <h2 className="text-lg font-bold text-ink">Text-Only Demo Bus Position</h2>
               <p className="text-sm text-ink">
                 {busPosition
                   ? <>Your bus is currently {busPosition.stopsAway} stop{busPosition.stopsAway === 1 ? '' : 's'} away.</>
                   : <>Waiting for the first bus location update.</>}
               </p>
               <div className="p-3 bg-white rounded border border-neutral-300 font-mono text-xs">
-                <div>CURRENT STATUS: {activeBooking?.status || 'ON_TIME'}</div>
-                <div>BOARDING STOP: {activeBooking?.from || 'Esplanade (Gate 2)'}</div>
-                <div>DESTINATION: {activeBooking?.to || 'Salt Lake Sector V'}</div>
-                <div>ESTIMATED ARRIVAL: {busPosition ? `${busPosition.etaMin} minutes` : 'Waiting for update'}</div>
+                <div>CURRENT STATUS: {activeBooking?.status || 'No active booking'}</div>
+                <div>BOARDING STOP: {activeBooking?.from || 'Not selected'}</div>
+                <div>DESTINATION: {activeBooking?.to || 'Not selected'}</div>
+                <div>ESTIMATED ARRIVAL: {busPosition ? `${busPosition.etaMin} minutes (sample)` : 'No location update'}</div>
               </div>
             </div>
           )}
@@ -219,7 +225,7 @@ export const TrackPage: React.FC = () => {
                 leftIcon={<CheckIcon size={18} />}
               >
                 {activeBooking?.status === 'ASSISTING'
-                  ? 'Conductor is Assisting'
+                  ? 'Assistance status saved'
                   : 'Bus is Here (Deploy Ramp)'}
               </Button>
             </div>

@@ -3,6 +3,8 @@ import type { Booking } from '../../types';
 import { RouteBadge } from './RouteBadge';
 import { StatusPill } from './StatusPill';
 import { LocationIcon, ClockIcon, WheelchairIcon, ShareIcon } from '../Icons';
+import { formatTravelDate } from '../../utils/schedule';
+import { useStore } from '../../store/useStore';
 
 interface TicketCardProps {
   booking: Booking;
@@ -21,6 +23,7 @@ export const TicketCard: React.FC<TicketCardProps> = ({
   qrElement,
   className = '',
 }) => {
+  const emergencyPhone = useStore((state) => state.emergencyPhone);
   return (
     <div
       className={`card overflow-hidden animate-ticket-in border-2 border-neutral-300 ${className}`}
@@ -29,14 +32,16 @@ export const TicketCard: React.FC<TicketCardProps> = ({
       {/* Header strip */}
       <div className="bg-surface border-b border-neutral-300 p-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <RouteBadge route={booking.tripId.replace('HB-', '') || '102'} className="text-sm font-black" />
+          <RouteBadge route={booking.route || (booking.tripId.startsWith('HB-9') ? 'A4' : 'S12')} className="text-sm font-black" />
           <span className="font-bold text-xs uppercase text-muted tracking-wider">
             E-Boarding Pass
           </span>
         </div>
+
         <div className="font-mono text-xs font-bold text-muted tabular">
           ID: {booking.id}
         </div>
+
       </div>
 
       {/* Main Ticket Info */}
@@ -75,7 +80,16 @@ export const TicketCard: React.FC<TicketCardProps> = ({
           </div>
         </div>
 
-        {/* Passenger Profile Instructions sent to Conductor */}
+        <p className="text-xs font-semibold text-muted">Demo pass for the listed route and departure on this travel date. Transit verification is not connected.</p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm font-semibold text-ink">
+          <div>Travel date: {booking.travelDate ? formatTravelDate(booking.travelDate) : 'Date unavailable'}</div>
+          <div>Vehicle: {booking.vehicleNumber || 'Not assigned in demo'}</div>
+          <div>Bay: {booking.bayLabel || 'Not listed in this demo'}</div>
+          <div>Fare: {booking.fareLabel || 'Paid on board (demo)'}</div>
+        </div>
+
+        {/* Passenger Profile Instructions */}
         <div className="bg-surface p-3.5 rounded-btn border border-neutral-200 text-xs space-y-1">
           <div className="font-bold text-ink flex items-center gap-1.5">
             <WheelchairIcon size={16} className="text-cobalt" />
@@ -86,6 +100,7 @@ export const TicketCard: React.FC<TicketCardProps> = ({
               ? booking.profile.howToHelp.join(' • ')
               : 'Standard assistance requested'}
           </div>
+          <p className="text-xs text-muted">Saved on this device. This demo does not send assistance requests to a real bus crew.</p>
         </div>
 
         {/* QR Code Section */}
@@ -95,8 +110,10 @@ export const TicketCard: React.FC<TicketCardProps> = ({
               {qrElement}
             </div>
             <span className="text-[11px] font-mono text-muted uppercase">
-              Show QR code to conductor for boarding verification
+              Demo boarding QR • staff verification is not connected
             </span>
+            <div className="mt-2 text-center text-xs text-muted">For immediate danger call <a href="tel:112" className="font-bold text-danger underline">112</a> or <a href="tel:100" className="font-bold text-danger underline">100</a>. Hey Buss is not an emergency service.</div>
+            {emergencyPhone && <div className="mt-1 text-center text-xs text-muted">Emergency contact: <a href={`tel:${emergencyPhone.replace(/[^+\d]/g, '')}`} className="font-bold underline">{emergencyPhone}</a></div>}
           </div>
         )}
       </div>

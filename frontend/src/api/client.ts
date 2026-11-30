@@ -11,12 +11,19 @@ import type {
   TripsSearchResult,
   VoiceIntentResponse,
 } from "../types";
+import { getKolkataDateForTime, getKolkataToday, getKolkataTime, toMinutes } from "../utils/schedule";
 
 export const VITE_API_URL = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 export const IS_REAL_BACKEND = Boolean(VITE_API_URL);
+export const ALLOW_DEMO_FALLBACK = import.meta.env.DEV;
 
-export async function checkBackendHealth(): Promise<boolean> {
-  if (!IS_REAL_BACKEND) return false;
+export interface BackendHealth {
+  ok: boolean;
+  serviceMode: "sample" | "unavailable" | "unknown";
+}
+
+export async function checkBackendHealth(): Promise<BackendHealth> {
+  if (!IS_REAL_BACKEND) return { ok: false, serviceMode: "unknown" };
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 5000);
@@ -25,23 +32,48 @@ export async function checkBackendHealth(): Promise<boolean> {
       cache: "no-store",
       signal: controller.signal,
     });
-    if (!response.ok) return false;
-    const health = (await response.json()) as { ok?: boolean };
-    return health.ok === true;
+    if (!response.ok) return { ok: false, serviceMode: "unknown" };
+    const health = (await response.json()) as { ok?: boolean; service?: { mode?: string } };
+    const mode = health.service?.mode;
+    return {
+      ok: health.ok === true,
+      serviceMode: mode === "sample" || mode === "unavailable" ? mode : "unknown",
+    };
   } catch {
-    return false;
+    return { ok: false, serviceMode: "unknown" };
   } finally {
     window.clearTimeout(timeout);
   }
 }
 
+let fallbackActive = !IS_REAL_BACKEND;
+
+function setFallbackActive(active: boolean, operation?: string) {
+  if (fallbackActive === active) return;
+  fallbackActive = active;
+  if (active) {
+    window.dispatchEvent(new CustomEvent('hey-buss:backend-mode', {
+      detail: { mode: 'mock', operation },
+    }));
+  }
+}
+
 function warnMockFallback(operation: string, reason?: unknown) {
+  setFallbackActive(true, operation);
   const detail = reason instanceof Error
     ? reason.message
     : reason === undefined
       ? "VITE_API_URL is not set."
       : String(reason);
   console.warn(`[Hey Buss] ${operation} is using mock data. ${detail}`);
+}
+
+function reportBackendRequestError(operation: string) {
+  if (fallbackActive) return;
+  fallbackActive = true;
+  window.dispatchEvent(new CustomEvent('hey-buss:backend-mode', {
+    detail: { mode: 'error', operation },
+  }));
 }
 
 class ApiResponseError extends Error {
@@ -65,51 +97,47 @@ async function apiResponseError(response: Response, fallbackMessage: string): Pr
   return new ApiResponseError(response.status, message);
 }
 
-// Default realistic transit stops
+function fallbackOrThrow(operation: string, reason: unknown, unavailableMessage: string): void {
+  if (ALLOW_DEMO_FALLBACK) {
+    warnMockFallback(operation, reason);
+    return;
+  }
+
+  reportBackendRequestError(operation);
+  if (reason instanceof ApiResponseError) throw reason;
+  throw new Error(unavailableMessage);
+}
+
+// Kolkata sample data mirrors the demo backend when its API is unavailable.
 export const MOCK_STOPS: Stop[] = [
-  {
-    id: "st-1",
-    name: "Central Bus Station",
-    lat: 28.6139,
-    lng: 77.209,
-    note: "Platform 3 has tactile guide pavers, audio beacon, and direct level ramp.",
-  },
-  {
-    id: "st-2",
-    name: "Civil Hospital",
-    lat: 28.625,
-    lng: 77.218,
-    note: "Direct low-floor boarding kerb right beside Emergency Gate 2.",
-  },
-  {
-    id: "st-3",
-    name: "Gandhi Memorial Park",
-    lat: 28.632,
-    lng: 77.225,
-    note: "Wide shelter with shaded priority seating and braille timetable strip.",
-  },
-  {
-    id: "st-4",
-    name: "University North Campus",
-    lat: 28.645,
-    lng: 77.235,
-    note: "Audio-assisted crosswalk signal and illuminated shelter.",
-  },
-  {
-    id: "st-5",
-    name: "Railway Terminal",
-    lat: 28.651,
-    lng: 77.242,
-    note: "Dedicated barrier-free assistance kiosk near main portico.",
-  },
+  { id: "esplanade", name: "Esplanade", lat: 22.5657, lng: 88.3433, note: "Ramp at Gate 2; step-free waiting area." },
+  { id: "sealdah", name: "Sealdah", lat: 22.566, lng: 88.3683, note: "Low-floor boarding at the east entrance." },
+  { id: "park-circus", name: "Park Circus", lat: 22.5391, lng: 88.371, note: "Sheltered stop beside the footbridge." },
+  { id: "howrah", name: "Howrah Station", lat: 22.585, lng: 88.3468, note: "Accessible bay outside the main gate." },
+  { id: "salt-lake", name: "Salt Lake Sector V", lat: 22.5735, lng: 88.4312, note: "Wide curb and clear boarding lane." },
+  { id: "college-street", name: "College Street", lat: 22.5751, lng: 88.3624, note: "Quiet platform with tactile paving." },
+  { id: "tollygunge", name: "Tollygunge", lat: 22.4998, lng: 88.3421, note: "Ramp space at the south entrance." },
+  { id: "airport", name: "Airport Gate 3", lat: 22.654, lng: 88.4462, note: "Low curb and staff assistance point." },
 ];
+
+const MOCK_TRIPS: Trip[] = [
+  { id: "HB-801", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-801" },
+  { id: "HB-802", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:48", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-802" },
+  { id: "HB-803", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB04A-803" },
+  { id: "HB-804", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:18", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-804" },
+  { id: "HB-901", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "09:35", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "WB19-901" },
+  { id: "HB-902", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "10:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB19-902" },
+];
+
+function timeForNextSampleTrip(from: string, to: string): string {
+  return MOCK_TRIPS.find((trip) => trip.from === from && trip.to === to)?.departs || '08:30';
+}
 
 // Helper to calculate minutes offset
 function formatTime(offsetMin = 0): string {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() + offsetMin);
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
+  const target = (toMinutes(getKolkataTime()) + offsetMin + 24 * 60) % (24 * 60);
+  const hh = String(Math.floor(target / 60)).padStart(2, "0");
+  const mm = String(target % 60).padStart(2, "0");
   return `${hh}:${mm}`;
 }
 
@@ -119,6 +147,7 @@ interface MockSessionState {
   from: string;
   to: string;
   time: string;
+  travelDate: string;
   selectedTrip: Trip | null;
   activeBooking: Booking | null;
 }
@@ -129,9 +158,10 @@ function getSessionState(sessionId: string): MockSessionState {
   if (!mockSessions.has(sessionId)) {
     mockSessions.set(sessionId, {
       step: "IDLE",
-      from: "Central Bus Station",
-      to: "Civil Hospital",
-      time: formatTime(15),
+      from: "Esplanade",
+      to: "Salt Lake Sector V",
+      time: getKolkataTime(),
+      travelDate: getKolkataToday(),
       selectedTrip: null,
       activeBooking: null,
     });
@@ -139,8 +169,22 @@ function getSessionState(sessionId: string): MockSessionState {
   return mockSessions.get(sessionId)!;
 }
 
+function extractVoiceTime(text: string): string | undefined {
+  const meridiem = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i);
+  const clock = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  const atTime = text.match(/\b(?:at|around|by)\s+([01]?\d|2[0-3])(?::([0-5]\d))?\b/i);
+  const spoken = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(?:baje|o'clock)\b/i);
+  const match = meridiem || clock || atTime || spoken;
+  if (!match) return undefined;
+  let hour = Number(match[1]);
+  const minute = Number(match[2] || 0);
+  const suffix = meridiem ? meridiem[3].toLowerCase() : '';
+  if (suffix === 'pm' && hour < 12) hour += 12;
+  if (suffix === 'am' && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 let activeMockBooking: Booking | null = null;
-let bookingCreationTimestamp = 0;
 
 // Socket listener registry
 type EventCallbacks = {
@@ -183,7 +227,7 @@ function startMockBusSimulation(tripId: string) {
         const updated: Booking = {
           ...activeMockBooking,
           status: "BUS_HERE",
-          message: "Bus 102 has arrived at Central Bus Station. Ramp deployment ready.",
+          message: "Demo bus reached the boarding stop. No crew notification was sent.",
         };
         broadcastBookingUpdate(updated);
       }
@@ -191,8 +235,8 @@ function startMockBusSimulation(tripId: string) {
 
     const pos: BusPosition = {
       tripId,
-      lat: 28.618 + (3 - currentStopsAway) * 0.003,
-      lng: 77.212 + (3 - currentStopsAway) * 0.003,
+      lat: 22.5657 + (3 - currentStopsAway) * 0.003,
+      lng: 88.3433 + (3 - currentStopsAway) * 0.003,
       stopsAway: currentStopsAway,
       etaMin: currentEta,
     };
@@ -210,21 +254,28 @@ export const apiClient = {
       try {
         const res = await fetch(`${VITE_API_URL}/api/stops`);
         if (!res.ok) throw new Error("Failed to fetch stops");
+        setFallbackActive(false);
         return await res.json();
       } catch (err) {
+        if (!ALLOW_DEMO_FALLBACK) {
+          reportBackendRequestError("GET /api/stops");
+          return [];
+        }
         warnMockFallback("GET /api/stops", err);
       }
     } else {
+      if (!ALLOW_DEMO_FALLBACK) return [];
       warnMockFallback("GET /api/stops");
     }
     return MOCK_STOPS;
   },
 
   async searchTrips(
-    from = "Central Bus Station",
-    to = "Civil Hospital",
-    time = formatTime(10),
-    needs: Need[] = []
+    from = "Esplanade",
+    to = "Salt Lake Sector V",
+    time = getKolkataTime(),
+    needs: Need[] = [],
+    travelDate = getKolkataToday()
   ): Promise<TripsSearchResult> {
     if (IS_REAL_BACKEND) {
       try {
@@ -235,61 +286,43 @@ export const apiClient = {
           )}&to=${encodeURIComponent(to)}&time=${encodeURIComponent(
             time
           )}&needs=${encodeURIComponent(needsQuery)}`
+          + `&travelDate=${encodeURIComponent(travelDate)}`
         );
         if (!res.ok) throw await apiResponseError(res, "Search failed");
+        setFallbackActive(false);
         return await res.json();
       } catch (err) {
         if (err instanceof ApiResponseError && err.status < 500) throw err;
-        warnMockFallback("GET /api/trips/search", err);
+        fallbackOrThrow("GET /api/trips/search", err, "Live transit data is unavailable. No bus options have been confirmed.");
       }
     } else {
-      warnMockFallback("GET /api/trips/search");
+      fallbackOrThrow("GET /api/trips/search", undefined, "Live transit data is unavailable. No bus options have been confirmed.");
     }
 
-    const requiresRamp = needs.includes("wheelchair");
-
-    const exact: Trip = {
-      id: "trip-102",
-      route: "102",
-      from,
-      to,
-      departs: time,
-      delayMin: 0,
-      status: "ON_TIME",
-      ramp: true,
-      baysFree: requiresRamp ? 2 : 1,
-    };
-
-    const earlier: Trip = {
-      id: "trip-102-earlier",
-      route: "102",
-      from,
-      to,
-      departs: formatTime(-15),
-      delayMin: 2,
-      status: "ON_TIME",
-      ramp: true,
-      baysFree: 1,
-    };
-
-    const later: Trip = {
-      id: "trip-102-later",
-      route: "102-B",
-      from,
-      to,
-      departs: formatTime(20),
-      delayMin: 0,
-      status: "ON_TIME",
-      ramp: true,
-      baysFree: 3,
-    };
-
-    return {
-      exact,
-      earlier,
-      later,
-      reason: "Exact match found on low-floor accessible route with automated hydraulic ramp.",
-    };
+    const routeTrips = MOCK_TRIPS.filter((trip) => trip.from === from && trip.to === to);
+    const isToday = travelDate === getKolkataToday();
+    const currentMinutes = toMinutes(getKolkataTime());
+    const usable = routeTrips.filter((trip) => trip.status !== "FULL" && trip.status !== "CANCELLED")
+      .filter((trip) => !needs.includes("wheelchair") || (trip.ramp && trip.baysFree > 0));
+    const bookable = usable.filter((trip) => !isToday || toMinutes(trip.departs) >= currentMinutes);
+    const target = toMinutes(time);
+    const nearby = bookable.filter((trip) => Math.abs(toMinutes(trip.departs) - target) <= 180);
+    const exact = nearby.find((trip) => trip.departs === time) || null;
+    const earlier = nearby.filter((trip) => toMinutes(trip.departs) < target).at(-1) || null;
+    const later = nearby.find((trip) => toMinutes(trip.departs) > target) || null;
+    const first = usable[0];
+    const last = usable.at(-1);
+    let reason = exact
+      ? `${time} is available.`
+      : `Closest buses for ${from} to ${to}, within three hours of the requested time.`;
+    if (isToday && last && currentMinutes > toMinutes(last.departs) && !nearby.length) {
+      reason = `This sample service runs from ${first?.departs} to ${last.departs}. No more buses are listed today.`;
+    } else if (!nearby.length && first && target < toMinutes(first.departs)) {
+      reason = `This sample service runs from ${first.departs} to ${last?.departs}. The first bus is ${first.departs}; no bus is available within three hours of ${time}.`;
+    } else if (last && target > toMinutes(last.departs)) {
+      reason = `This sample service runs from ${first?.departs} to ${last.departs}. No more buses are listed today.`;
+    }
+    return { exact, earlier, later, trips: nearby, reason };
   },
 
   async sendVoiceIntent(
@@ -305,13 +338,14 @@ export const apiClient = {
           body: JSON.stringify({ transcript, sessionId, profile }),
         });
         if (!res.ok) throw await apiResponseError(res, "Voice intent failed");
+        setFallbackActive(false);
         return await res.json();
       } catch (err) {
         if (err instanceof ApiResponseError && err.status < 500) throw err;
-        warnMockFallback("POST /api/voice/intent", err);
+        fallbackOrThrow("POST /api/voice/intent", err, "Live journey assistance is unavailable. No booking was made.");
       }
     } else {
-      warnMockFallback("POST /api/voice/intent");
+      fallbackOrThrow("POST /api/voice/intent", undefined, "Live journey assistance is unavailable. No booking was made.");
     }
 
     const clean = transcript.toLowerCase().trim();
@@ -324,8 +358,8 @@ export const apiClient = {
         entities: {},
         spokenReply:
           profile.language === "hi"
-            ? "आपातकालीन चेतावनी भेज दी गई है। सहायता आ रही है।"
-            : "Emergency alert activated. Help and control team have been notified.",
+            ? "एसओएस पुष्टि खोल दी गई है। डेमो चेतावनी भेजने के लिए स्क्रीन पर पुष्टि करें। यह आपातकालीन सेवाओं से संपर्क नहीं करता।"
+            : "SOS confirmation opened. Confirm on screen to send a demo alert. This does not contact emergency services.",
         uiAction: { type: "SOS" },
         needsConfirmation: false,
       };
@@ -357,8 +391,8 @@ export const apiClient = {
         entities: {},
         spokenReply:
           profile.language === "hi"
-            ? "बस दो स्टॉप दूर है। लगभग चार मिनट में पहुंचेगी।"
-            : "Your bus is currently two stops away, arriving in about four minutes.",
+            ? "आपकी बस की स्थिति डेमो स्क्रीन पर दिखाई जाएगी। स्थान और समय नमूना डेटा हो सकते हैं।"
+            : "I opened the bus status screen. Its sample location and arrival time may be simulated.",
         uiAction: { type: "SHOW_TRACKING" },
         needsConfirmation: false,
       };
@@ -369,7 +403,7 @@ export const apiClient = {
       if (state.activeBooking) {
         state.activeBooking.status = "REASSIGNED";
         state.activeBooking.departs = formatTime(25);
-        state.activeBooking.message = "Reassigned to Route 102-B departing next.";
+        state.activeBooking.message = "The demo booking was moved to a sample later departure.";
         broadcastBookingUpdate(state.activeBooking);
       }
       return {
@@ -393,19 +427,34 @@ export const apiClient = {
         clean.includes("हाँ") ||
         clean.includes("पक्का"))
     ) {
+      if (!state.selectedTrip) {
+        return {
+          intent: "SEARCH_TRIP",
+          entities: { from: state.from, to: state.to, time: state.time },
+          spokenReply: profile.language === "hi"
+            ? "इस समय के लिए कोई बस नहीं मिली। कृपया सूची में उपलब्ध बस चुनें या दूसरा समय खोजें।"
+            : "No exact bus is available for that time. Choose one of the listed buses or search another time.",
+          uiAction: { type: "SHOW_TRIPS", trips: await apiClient.searchTrips(state.from, state.to, state.time, profile.needs, state.travelDate) },
+          needsConfirmation: false,
+        };
+      }
       const booking: Booking = {
         id: `bk-${Date.now().toString(36)}`,
-        tripId: state.selectedTrip?.id || "trip-102",
+        tripId: state.selectedTrip?.id || "HB-801",
         from: state.from,
         to: state.to,
         departs: state.selectedTrip?.departs || state.time,
         status: "CONFIRMED",
         profile,
-        message: "Conductor has been notified of your assistance requirements.",
+        route: state.selectedTrip?.route || "S12",
+        travelDate: state.travelDate,
+        vehicleNumber: state.selectedTrip?.vehicleNumber,
+        bayLabel: profile.needs.includes("wheelchair") ? "Accessible bay listed in demo schedule" : "No wheelchair bay requested",
+        fareLabel: "Fare paid on board (demo)",
+        message: "Saved on this device; this demo did not notify bus crew.",
       };
       state.activeBooking = booking;
       state.step = "IDLE";
-      bookingCreationTimestamp = Date.now();
       broadcastBookingUpdate(booking);
       startMockBusSimulation(booking.tripId);
 
@@ -414,54 +463,75 @@ export const apiClient = {
         entities: {},
         spokenReply:
           profile.language === "hi"
-            ? `बुकिंग पक्की हो गई! रूट 102, समय ${booking.departs} बजे। कंडक्टर को सूचित कर दिया गया है।`
-            : `Booking confirmed! Route 102 at ${booking.departs} from ${booking.from}. The conductor is prepared with your assistance profile.`,
+            ? `डेमो बुकिंग ${booking.route} पर ${booking.departs} बजे के लिए सेव हुई। बस कर्मचारियों को सूचित नहीं किया गया।`
+            : `Demo booking saved for route ${booking.route} at ${booking.departs}. Bus crew was not notified.`,
         uiAction: { type: "BOOKED", booking },
         needsConfirmation: false,
       };
     }
 
-    // Check if user specified a destination
-    let destFound: string | null = null;
-    for (const stop of MOCK_STOPS) {
-      if (clean.includes(stop.name.toLowerCase())) {
-        destFound = stop.name;
-        break;
+    // Resolve both stops from the caller's phrase instead of treating the origin as a destination.
+    const mentionedStops = MOCK_STOPS
+      .filter((stop) => clean.includes(stop.name.toLowerCase()))
+      .map((stop) => ({ name: stop.name, position: clean.indexOf(stop.name.toLowerCase()) }))
+      .sort((a, b) => a.position - b.position);
+    const routePairs = [
+      { from: "Esplanade", to: "Salt Lake Sector V" },
+      { from: "Howrah Station", to: "Airport Gate 3" },
+    ];
+    if (mentionedStops.length >= 2) {
+      state.from = mentionedStops[0].name;
+      state.to = mentionedStops[1].name;
+    } else if (mentionedStops.length === 1) {
+      const mentioned = mentionedStops[0].name;
+      const route = routePairs.find((pair) => pair.from === mentioned || pair.to === mentioned);
+      if (route) {
+        const beforeStop = clean.slice(0, mentionedStops[0].position).trim();
+        const spokenAsDestination = /\b(to|toward|towards)\s*$|\bजाना\s+है\s*$/i.test(beforeStop);
+        state.from = route.from;
+        state.to = spokenAsDestination && route.from !== mentioned ? mentioned : route.to;
+      } else {
+        state.to = mentioned;
       }
-    }
-    if (!destFound) {
-      if (clean.includes("hospital") || clean.includes("अस्पताल")) destFound = "Civil Hospital";
-      else if (clean.includes("railway") || clean.includes("स्टेशन")) destFound = "Railway Terminal";
-      else if (clean.includes("park") || clean.includes("पार्क")) destFound = "Gandhi Memorial Park";
-      else if (clean.includes("campus") || clean.includes("university")) destFound = "University North Campus";
-    }
-
-    if (destFound) {
-      state.to = destFound;
     }
 
     // Check if time is mentioned
-    const timeMatch = clean.match(/(\d{1,2}):?(\d{2})?/);
-    if (timeMatch && timeMatch[1]) {
-      const hours = timeMatch[1].padStart(2, "0");
-      const mins = timeMatch[2] ? timeMatch[2].padStart(2, "0") : "00";
-      state.time = `${hours}:${mins}`;
+    const recognizedTime = extractVoiceTime(clean);
+    if (recognizedTime) {
+      state.time = recognizedTime;
+      state.travelDate = getKolkataDateForTime(state.time);
+    } else if (clean.includes("next") && mentionedStops.length) {
+      const routeTrip = MOCK_TRIPS.find((trip) => trip.from === state.from && trip.to === state.to && toMinutes(trip.departs) >= toMinutes(getKolkataTime()))
+        || MOCK_TRIPS.find((trip) => trip.from === state.from && trip.to === state.to);
+      if (routeTrip) {
+        state.time = routeTrip.departs;
+        state.travelDate = getKolkataDateForTime(routeTrip.departs);
+      }
+    } else if (mentionedStops.length >= 2 && state.step !== "AWAITING_TIME") {
+      state.step = "AWAITING_TIME";
+      return {
+        intent: "SEARCH_TRIP",
+        entities: { from: state.from, to: state.to },
+        spokenReply: profile.language === "hi" ? "आप किस समय निकलना चाहते हैं?" : "What time would you like to leave?",
+        uiAction: { type: "NONE" },
+        needsConfirmation: false,
+      };
     }
 
     // If destination is known, show trips
-    if (destFound || state.step === "AWAITING_TIME" || clean.includes("go") || clean.includes("trip") || clean.includes("bus")) {
-      const tripsRes = await apiClient.searchTrips(state.from, state.to, state.time, profile.needs);
+    if (mentionedStops.length || state.step === "AWAITING_TIME" || clean.includes("go") || clean.includes("trip") || clean.includes("bus")) {
+      const tripsRes = await apiClient.searchTrips(state.from, state.to, state.time, profile.needs, state.travelDate);
       state.selectedTrip = tripsRes.exact;
       state.step = "AWAITING_CONFIRM";
 
       const spoken =
         profile.language === "hi"
-          ? `रूट 102 ${state.to} के लिए ${tripsRes.exact?.departs || state.time} बजे उपलब्ध है। व्हीलचेयर रैंप और 2 बे खाली हैं। क्या आप कन्फर्म करना चाहते हैं?`
-          : `Route 102 to ${state.to} is ready at ${tripsRes.exact?.departs || state.time} with low floor ramp and 2 bays free. Would you like to confirm this trip?`;
+          ? tripsRes.exact ? `${tripsRes.exact.route} बस ${tripsRes.exact.departs} बजे उपलब्ध है। क्या आप इसे बुक करना चाहते हैं?` : `इस नमूना समय-सारणी में बस नहीं मिली। ${tripsRes.reason}`
+          : tripsRes.exact ? `Route ${tripsRes.exact.route} is listed at ${tripsRes.exact.departs}. Would you like to book it?` : `No bus was found in this sample schedule. ${tripsRes.reason}`;
 
       return {
         intent: "SEARCH_TRIP",
-        entities: { from: state.from, to: state.to, time: state.time },
+        entities: { from: state.from, to: state.to, time: state.time, travelDate: state.travelDate },
         spokenReply: spoken,
         uiAction: { type: "SHOW_TRIPS", trips: tripsRes },
         needsConfirmation: true,
@@ -485,47 +555,57 @@ export const apiClient = {
     tripId: string,
     from: string,
     to: string,
-    profile: Profile
+    profile: Profile,
+    travelDate = getKolkataToday()
   ): Promise<Booking> {
     if (IS_REAL_BACKEND) {
       try {
         const res = await fetch(`${VITE_API_URL}/api/bookings`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tripId, from, to, profile }),
+          body: JSON.stringify({ tripId, from, to, travelDate, profile }),
         });
         if (!res.ok) throw await apiResponseError(res, "Booking failed");
-        return await res.json();
+        setFallbackActive(false);
+        const booking = await res.json() as Booking;
+        return { ...booking, travelDate: booking.travelDate || travelDate };
       } catch (err) {
-        if (err instanceof ApiResponseError) throw err;
-        warnMockFallback("POST /api/bookings", err);
+        fallbackOrThrow("POST /api/bookings", err, "The live booking service is unavailable. No reservation was made.");
       }
     } else {
-      warnMockFallback("POST /api/bookings");
+      fallbackOrThrow("POST /api/bookings", undefined, "The live booking service is unavailable. No reservation was made.");
     }
 
+    const trip = MOCK_TRIPS.find((item) => item.id === tripId);
     const booking: Booking = {
       id: `bk-${Date.now().toString(36)}`,
       tripId,
       from,
       to,
-      departs: formatTime(15),
+      departs: trip?.departs || timeForNextSampleTrip(from, to),
       status: "CONFIRMED",
       profile,
-      message: "Conductor has received your accessibility assistance profile.",
+      route: trip?.route,
+      travelDate,
+      vehicleNumber: trip?.vehicleNumber || "Not assigned in demo",
+      bayLabel: profile.needs.includes("wheelchair")
+        ? "Accessible ramp bay reserved (demo; bay number is not assigned)"
+        : "No wheelchair bay requested",
+      fareLabel: "Fare paid on board (demo)",
+      message: "Assistance instructions are saved to this demo ticket; the bus crew was not notified.",
     };
 
     activeMockBooking = booking;
-    bookingCreationTimestamp = Date.now();
     broadcastBookingUpdate(booking);
     startMockBusSimulation(tripId);
     return booking;
   },
 
   async sendBookingEvent(
-    id: string,
+    booking: Booking,
     type: "AT_STOP" | "BUS_HERE" | "ASSISTING" | "TAKE_NEXT"
   ): Promise<Booking> {
+    const id = booking.id;
     if (IS_REAL_BACKEND) {
       try {
         const res = await fetch(`${VITE_API_URL}/api/bookings/${id}/event`, {
@@ -534,52 +614,37 @@ export const apiClient = {
           body: JSON.stringify({ type }),
         });
         if (!res.ok) throw await apiResponseError(res, "Booking event failed");
+        setFallbackActive(false);
         return await res.json();
       } catch (err) {
-        if (err instanceof ApiResponseError) throw err;
-        warnMockFallback(`POST /api/bookings/${id}/event`, err);
+        fallbackOrThrow(`POST /api/bookings/${id}/event`, err, "The journey update was not confirmed by a live service.");
       }
     } else {
-      warnMockFallback(`POST /api/bookings/${id}/event`);
+      fallbackOrThrow(`POST /api/bookings/${id}/event`, undefined, "The journey update was not confirmed by a live service.");
     }
 
-    if (!activeMockBooking || activeMockBooking.id !== id) {
-      activeMockBooking = {
-        id,
-        tripId: "trip-102",
-        from: "Central Bus Station",
-        to: "Civil Hospital",
-        departs: formatTime(10),
-        status: "CONFIRMED",
-        profile: {
-          name: "Passenger",
-          language: "en",
-          needs: ["wheelchair"],
-          howToHelp: ["I need the ramp"],
-        },
-      };
-    }
+    if (!activeMockBooking || activeMockBooking.id !== id) activeMockBooking = { ...booking };
 
     if (type === "AT_STOP") {
       activeMockBooking.status = "AT_STOP";
       activeMockBooking.message = "Passenger is at the designated stop boarding bay.";
     } else if (type === "BUS_HERE") {
       activeMockBooking.status = "BUS_HERE";
-      activeMockBooking.message = "Bus arrived. Conductor alerted to assist passenger.";
+      activeMockBooking.message = "Demo bus arrival status saved. Bus crew was not notified.";
     } else if (type === "ASSISTING") {
       activeMockBooking.status = "ASSISTING";
-      activeMockBooking.message = "Conductor is currently assisting you with boarding.";
+      activeMockBooking.message = "Assistance status saved in the demo. Bus crew was not notified.";
     } else if (type === "TAKE_NEXT") {
       activeMockBooking.status = "REASSIGNED";
       activeMockBooking.departs = formatTime(25);
-      activeMockBooking.message = "Reassigned to the next accessible bus on Route 102-B.";
+      activeMockBooking.message = "The demo booking was moved to a sample later departure.";
     }
 
     broadcastBookingUpdate(activeMockBooking);
     return activeMockBooking;
   },
 
-  async undoBooking(id: string): Promise<Booking> {
+  async undoBooking(id: string, booking: Booking): Promise<Booking> {
     if (IS_REAL_BACKEND) {
       try {
         const res = await fetch(`${VITE_API_URL}/api/bookings/${id}/undo`, {
@@ -587,39 +652,19 @@ export const apiClient = {
           headers: { "Content-Type": "application/json" },
         });
         if (!res.ok) throw await apiResponseError(res, "Undo failed");
+        setFallbackActive(false);
         return await res.json();
       } catch (err) {
-        if (err instanceof ApiResponseError) throw err;
-        warnMockFallback(`POST /api/bookings/${id}/undo`, err);
+        fallbackOrThrow(`POST /api/bookings/${id}/undo`, err, "The live booking service did not confirm cancellation.");
       }
     } else {
-      warnMockFallback(`POST /api/bookings/${id}/undo`);
+      fallbackOrThrow(`POST /api/bookings/${id}/undo`, undefined, "The live booking service did not confirm cancellation.");
     }
 
-    const elapsedSec = (Date.now() - bookingCreationTimestamp) / 1000;
-    if (elapsedSec > 30) {
-      throw new Error("Undo only allowed within 30 seconds of booking.");
-    }
-
-    if (!activeMockBooking || activeMockBooking.id !== id) {
-      activeMockBooking = {
-        id,
-        tripId: "trip-102",
-        from: "Central Bus Station",
-        to: "Civil Hospital",
-        departs: formatTime(10),
-        status: "CANCELLED",
-        profile: {
-          name: "Passenger",
-          language: "en",
-          needs: [],
-          howToHelp: [],
-        },
-      };
-    }
+    if (!activeMockBooking || activeMockBooking.id !== id) activeMockBooking = { ...booking };
 
     activeMockBooking.status = "CANCELLED";
-    activeMockBooking.message = "Booking cancelled within 30-second window.";
+    activeMockBooking.message = "Booking cancelled in the local demo.";
     if (simInterval) clearInterval(simInterval);
     broadcastBookingUpdate(activeMockBooking);
     return activeMockBooking;
@@ -639,15 +684,17 @@ export const apiClient = {
           body: JSON.stringify({ bookingId, name: profile.name, howToHelp: profile.howToHelp, lat, lng }),
         });
         if (!res.ok) throw await apiResponseError(res, "SOS alert could not be sent");
-        const result = await res.json() as { ok: boolean; locationAvailable?: boolean };
-        return { ...result, mocked: false, locationAvailable: result.locationAvailable ?? lat !== null };
+        setFallbackActive(false);
+        const result = await res.json() as { ok: boolean; mocked?: boolean; locationAvailable?: boolean };
+        return { ...result, mocked: result.mocked === true, locationAvailable: result.locationAvailable ?? lat !== null };
       } catch (err) {
+        reportBackendRequestError("POST /api/sos");
         console.error("[Hey Buss] SOS request failed. No backend alert was confirmed.", err);
         throw err;
       }
     }
 
-    warnMockFallback("POST /api/sos");
+    fallbackOrThrow("POST /api/sos", undefined, "No alert provider is configured. No alert was sent. Call emergency services directly if you are in danger.");
 
     const sosPayload: SosRaised = {
       bookingId,

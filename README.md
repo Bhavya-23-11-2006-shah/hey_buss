@@ -31,13 +31,13 @@ It can mean asking whether a ramp is available, finding out which stop is safest
 
 > Say where you are going. Choose the support you need. Confirm the bus. Know what happens next.
 
-This project is a prototype for a more human public-transit experience—especially for passengers who are blind or visually impaired, deaf or hard of hearing, wheelchair users, elderly, neurodivergent, or travelling with an escort.
+Hey Buss is being built for real passenger use, especially for passengers who are blind or visually impaired, deaf or hard of hearing, wheelchair users, older adults, neurodivergent passengers, or people travelling with an escort. The current code is not yet connected to a bus operator, live transit feed, reservation system, or crew-alert service.
 
 ---
 
 ## The idea in one sentence
 
-**Hey Buss is an accessibility-first bus journey assistant that lets passengers search, compare, book, track, and receive assistance through voice, touch, text, or their preferred language.**
+**Hey Buss is intended to be an accessibility-first bus journey assistant for searching, booking, tracking, and assistance through voice, touch, text, or a preferred language.** Those operational actions become available only after their authoritative transit providers are integrated.
 
 It is designed around a simple promise:
 
@@ -70,14 +70,14 @@ It is designed around a simple promise:
       It can compare exact, earlier, and later buses instead of pretending that every requested time has a perfect match.
     </td>
     <td>
-      <h3>🤝 The conductor stays connected</h3>
-      A separate conductor view can receive booking events and passenger assistance notes in a live demo workflow.
+      <h3>🤝 Assistance needs are part of the design</h3>
+      Passenger assistance information is currently stored locally in the sample flow. It is not delivered to a bus crew; production staff workflows require an authenticated operator integration.
     </td>
   </tr>
   <tr>
     <td>
       <h3>🌏 Kolkata feels familiar</h3>
-      The experience uses real local stop names and routes, including Esplanade, Howrah, Sealdah, Tollygunge, Salt Lake Sector V, and Airport Gate 3.
+      Development fixtures use Kolkata place names such as Esplanade, Howrah, Sealdah, Tollygunge, Salt Lake Sector V, and Airport Gate 3. Routes and stop details must be verified against an authorized operator feed before travel.
     </td>
     <td>
       <h3>🎨 Every passenger can shape the display</h3>
@@ -96,20 +96,20 @@ flowchart LR
     B --> C[Find the accessible alternatives]
     C --> D[Read back route, time & bay]
     D --> E{Passenger confirms}
-    E -->|Yes| F[Create demo booking]
+    E -->|Yes| F[Create reservation through operator]
     E -->|No| C
-    F --> G[QR ticket & tracking]
-    F --> H[Live conductor update]
+    F --> G[Operator ticket & verified tracking]
+    F --> H[Authenticated crew assistance]
 ```
 
 ### A typical journey
 
 1. **Start the journey** — open Hey Buss and choose an English, Hindi, or Bengali experience.
 2. **Describe the trip** — say or type where to board, where to go, and when to travel.
-3. **Review real demo options** — compare exact, earlier, and later buses.
+3. **Review available options** — compare exact, earlier, and later buses from an authorized operator source.
 4. **Confirm safely** — the assistant recaps the route, departure time, and accessibility support.
-5. **Receive the ticket** — keep a QR boarding pass and view trip status.
-6. **Stay informed** — track the sample bus and open conductor or assistance tools.
+5. **Receive the ticket** — keep an operator-issued pass that can be verified by the operator.
+6. **Stay informed** — receive location and assistance updates from verified operator systems.
 
 The app is designed so the same journey remains possible for people who cannot use voice recognition, cannot hear spoken guidance, or need larger text and stronger contrast.
 
@@ -123,13 +123,13 @@ The app is designed so the same journey remains possible for people who cannot u
 | Home and voice assistant | Fast trip requests and concise spoken replies |
 | Accessible booking | Three-step route, bus, and confirmation flow |
 | Tracking | A live-style route map with a text-only alternative |
-| Tickets | QR boarding pass, booking status, and 30-second undo |
+| Tickets | Booking status and operator-verifiable pass (not connected yet) |
 | Help | Type-to-speak phrases and accessibility guidance |
 | Profile and display settings | Name, needs, language, themes, and text size |
 
 ### For conductors
 
-The conductor screen provides a demonstration workflow for receiving a passenger booking and recording assistance states such as:
+The repository contains a non-production staff screen. It does not authenticate staff or deliver passenger bookings. Production staff workflows must use operator authentication and private, authorized booking access. Sample states include:
 
 - `AT_STOP`
 - `BUS_HERE`
@@ -193,7 +193,7 @@ Before real-world use, this experience needs testing with TalkBack, VoiceOver, d
 
 ---
 
-## 90-second story
+## 90-second sample walkthrough (development only)
 
 ```text
 0:00  Open Hey Buss and introduce the everyday problem.
@@ -202,13 +202,13 @@ Before real-world use, this experience needs testing with TalkBack, VoiceOver, d
 0:35  Compare exact, earlier, and later buses.
 0:50  Read back the route, departure time, ramp, and wheelchair bay.
 1:05  Confirm and open the QR boarding pass.
-1:15  Open the conductor view or trigger a delay/full-bus demo.
+1:15  In non-production sample mode, open the staff-screen concept or trigger a sample delay/full-bus event.
 1:30  Show the accessible alternative and finish in high contrast.
 ```
 
 ---
 
-## Live demo
+## App preview
 
 <div align="center">
 
@@ -218,16 +218,18 @@ Before real-world use, this experience needs testing with TalkBack, VoiceOver, d
 
 ---
 
-## Honest demo boundaries
+## Current service limitations
 
-Hey Buss is a prototype and should be judged for its product idea, accessibility intent, and interaction quality—not as a live government transport service.
+Hey Buss is being developed as a real passenger service, but the current implementation is not an operational transport service. The current production configuration disables API actions until live providers are integrated; an existing hosted build must be redeployed before it receives that safeguard.
 
-- Timetables and bus positions are demonstration data.
-- Mock SMS and conductor notifications do not contact real people.
+- Development timetables and bus positions are fixtures, not operator data.
+- Mock SMS and staff notifications do not contact real people.
 - An SOS flow does not replace calling **112** or local emergency services.
-- Backend bookings stay in memory and may reset when the server restarts.
+- Sample backend bookings stay in memory and may reset when the server restarts; they are not operator reservations.
 - Voice accuracy depends on the browser, device, network, and speech service.
-- Live government feeds, identity verification, payments, and real dispatch require authorized integrations.
+- Authorized operator schedules, vehicle feeds, capacity and reservation APIs, durable booking storage, fares, staff dispatch, and identity workflows require separate integrations.
+
+See the [production readiness plan](./docs/production-readiness-plan.md) and [provider matrix](./docs/provider-matrix.md) for the integration gate and phased work. GTFS and GTFS-Realtime can provide schedule/realtime feed data; the operator still needs to authorize the feeds and provide reservation and dispatch workflows.
 
 ---
 

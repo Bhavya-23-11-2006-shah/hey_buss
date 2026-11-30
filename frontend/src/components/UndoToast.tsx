@@ -42,7 +42,7 @@ export const UndoToast: React.FC = () => {
     try {
       setIsUndoing(true);
       vibrateDevice(150);
-      const cancelled = await apiClient.undoBooking(activeBooking.id);
+      const cancelled = await apiClient.undoBooking(activeBooking.id, activeBooking);
       setActiveBooking(cancelled);
       setBookingTimestamp(null);
 

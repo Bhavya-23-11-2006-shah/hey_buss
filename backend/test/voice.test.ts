@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleIntent } from '../src/voice'
-import { trips } from '../src/store'
+import { findAlternatives, kolkataMinutes, kolkataToday, nextServiceDateForTime, trips } from '../src/store'
 import type { Profile } from '../src/types'
 
 const profile: Profile = {
@@ -65,4 +65,17 @@ test('a stop number is not mistaken for a departure time', async () => {
   const second = await handleIntent('Airport Gate 3', sessionId, profile)
   assert.match(second.spokenReply, /what time/i)
   assert.equal(second.uiAction.type, 'NONE')
+})
+
+test('same-day search excludes departures that have already passed', () => {
+  const result = findAlternatives('09:00', ['wheelchair'], 'Esplanade', 'Salt Lake Sector V', kolkataToday())
+  assert.ok(result.trips.every(trip => Number(trip.departs.slice(0, 2)) * 60 + Number(trip.departs.slice(3)) >= kolkataMinutes()))
+  assert.equal(result.exact === null, kolkataMinutes() > 9 * 60)
+})
+
+test('voice scheduling moves a past time to tomorrow in Kolkata time', () => {
+  const morning = new Date('2026-11-30T02:00:00.000Z')
+  const evening = new Date('2026-11-30T12:00:00.000Z')
+  assert.equal(nextServiceDateForTime('09:00', morning), '2026-11-30')
+  assert.equal(nextServiceDateForTime('09:00', evening), '2026-12-01')
 })

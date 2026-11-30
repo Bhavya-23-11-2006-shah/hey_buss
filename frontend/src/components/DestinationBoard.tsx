@@ -4,7 +4,9 @@ import { useStore } from '../store/useStore';
 export const DestinationBoard: React.FC = () => {
   const destinationBoardText = useStore((state) => state.destinationBoardText);
   const profile = useStore((state) => state.profile);
+  const voiceStatus = useStore((state) => state.voiceStatus);
   const isDeaf = profile.needs.includes('deaf');
+  const voiceActive = voiceStatus === 'permission' || voiceStatus === 'listening' || voiceStatus === 'processing';
 
   const isIdle =
     !destinationBoardText ||
@@ -17,21 +19,19 @@ export const DestinationBoard: React.FC = () => {
       style={{ backgroundColor: '#0B1330' }}
     >
       <div className="max-w-5xl mx-auto px-4 flex items-center gap-3">
-        {/* Route status LED indicator badge */}
-        <div className="flex-shrink-0 flex items-center gap-1.5 px-2 py-0.5 bg-black/40 border border-marigold/40 rounded text-[11px] font-bold tracking-wider text-marigold">
-          <span className="w-2 h-2 rounded-full bg-marigold animate-pulse" />
-          <span>LIVE BOARD</span>
+        <div className="flex-shrink-0 px-2 py-1 bg-black/40 border border-marigold/40 rounded text-[11px] font-bold tracking-wider text-marigold">
+          <span>{voiceActive ? (voiceStatus === 'permission' ? 'MICROPHONE' : voiceStatus === 'processing' ? 'PROCESSING' : 'LISTENING') : 'TRANSIT DEMO'}</span>
         </div>
 
         {/* Caption Display */}
         <div
           role="status"
           aria-live="polite"
-          className="flex-1 overflow-hidden text-marigold text-xs sm:text-sm font-bold tracking-wider"
+          className="flex-1 min-w-0 text-marigold text-xs sm:text-sm font-bold tracking-wider"
         >
           {isIdle ? (
-            <div className="animate-marquee whitespace-nowrap">
-              HEY BUSS • ACCESSIBLE TRANSIT DEMO • VOICE ASSISTANT ACTIVE •
+            <div className="whitespace-normal">
+              Hey Buss · Sample transit information · Voice assistance starts only when you tap Talk.
             </div>
           ) : (
             <div className="flex items-center gap-2 py-0.5 truncate">
@@ -44,6 +44,26 @@ export const DestinationBoard: React.FC = () => {
             </div>
           )}
         </div>
+
+        {voiceActive && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('hey-buss:stop-voice'))}
+            className="min-h-[44px] min-w-[72px] px-3 py-2 rounded border border-white text-white font-bold text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            aria-label="Stop voice session"
+          >
+            Stop voice
+          </button>
+        )}
+        {voiceStatus === 'error' && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('hey-buss:start-voice'))}
+            className="min-h-[44px] px-3 py-2 rounded border border-white text-white font-bold text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Retry voice
+          </button>
+        )}
 
         {/* Deaf mode badge if enabled */}
         {isDeaf && (

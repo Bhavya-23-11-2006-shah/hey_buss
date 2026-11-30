@@ -26,19 +26,19 @@ export const DeafPhraseCards: React.FC = () => {
 
   return (
     <section
-      aria-label="Conductor Communication Phrases"
+      aria-label="Communication phrases"
       className="card p-5 bg-white space-y-3"
     >
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold text-ink">
-          Conductor Phrase Cards
+          Communication Phrase Cards
         </h3>
         <span className="text-[11px] font-mono font-bold bg-blue-50 text-cobalt px-2 py-0.5 border border-blue-200 rounded">
           Tap to Speak Aloud
         </span>
       </div>
       <p className="text-xs text-muted">
-        Tap any phrase to announce your request aloud through your phone's speaker to the conductor:
+        Tap any phrase to say it aloud to someone nearby. This does not send a message through the app:
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -48,7 +48,7 @@ export const DeafPhraseCards: React.FC = () => {
             type="button"
             onClick={() => handleSpeakPhrase(phrase)}
             className="min-h-[48px] p-3 bg-surface hover:bg-neutral-200 border border-neutral-300 rounded-btn text-left font-bold text-sm text-ink flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-cobalt"
-            aria-label={`Speak aloud to conductor: ${phrase}`}
+            aria-label={`Speak aloud: ${phrase}`}
           >
             <span>{phrase}</span>
             <span className="p-1 rounded bg-white border border-neutral-300 text-cobalt flex-shrink-0">
