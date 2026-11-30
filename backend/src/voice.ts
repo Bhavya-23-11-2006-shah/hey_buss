@@ -48,16 +48,26 @@ function cleanWake(text: string): string {
   return text.trim().replace(/^(hey\s+(bus|buss|boss)|a\s+bus)\b[\s,.:!]*\s*/i, '').trim()
 }
 
+function extractTime(text: string): string | undefined {
+  const clock = text.match(/\b(2[0-3]|[01]?\d):([0-5]\d)\b/)
+  const meridiem = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i)
+  const atTime = text.match(/\b(?:at|around|by)\s+(2[0-3]|[01]?\d)(?::([0-5]\d))?\b/i)
+  const spokenTime = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(?:baje|o'clock)\b/i)
+  const match = meridiem || clock || atTime || spokenTime
+  if (!match) return undefined
+
+  let hour = Number(match[1])
+  const minute = Number(match[2] || 0)
+  const suffix = meridiem ? meridiem[3].toLowerCase() : ''
+  if (suffix === 'pm' && hour < 12) hour += 12
+  if (suffix === 'am' && hour === 12) hour = 0
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
 function extractSlots(text: string, previous: Slots = {}): Slots {
   const result = { ...previous }
-  const time = text.match(/\b([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?\b/i)
-  if (time) {
-    let h = Number(time[1])
-    const m = time[2] ? Number(time[2]) : 0
-    if (time[3]?.toLowerCase() === 'pm' && h < 12) h += 12
-    if (time[3]?.toLowerCase() === 'am' && h === 12) h = 0
-    result.time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-  }
+  const time = extractTime(text)
+  if (time) result.time = time
   const mentioned = stopsMentioned(text)
 
   if (mentioned.length >= 2) {

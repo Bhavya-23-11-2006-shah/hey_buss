@@ -36,6 +36,8 @@ export const AppShell: React.FC = () => {
 
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const voiceSessionActiveRef = useRef(false);
+  const voiceProcessingRef = useRef(false);
 
   // Blind mode: double tap anywhere to talk
   const lastTapRef = useRef<number>(0);
@@ -69,13 +71,34 @@ export const AppShell: React.FC = () => {
         '/app/settings': 'App display and accessibility settings.',
       };
       const text = pageNames[location.pathname] || 'Screen loaded';
-      speakText(text, profile.language);
+      if (voiceSessionActiveRef.current) {
+        voiceProcessingRef.current = true;
+        recognitionRef.current?.stop();
+        speakText(text, profile.language, () => {
+          voiceProcessingRef.current = false;
+          if (voiceSessionActiveRef.current) {
+            try { recognitionRef.current?.start(); } catch { /* already listening */ }
+          }
+        });
+      } else {
+        speakText(text, profile.language);
+      }
     }
   }, [location.pathname, profile]);
+
+  useEffect(() => () => {
+    voiceSessionActiveRef.current = false;
+    voiceProcessingRef.current = false;
+    recognitionRef.current?.abort();
+    window.speechSynthesis?.cancel();
+  }, []);
 
   // Voice handler
   const processVoiceTranscript = async (transcript: string) => {
     if (!transcript.trim()) return;
+    if (voiceProcessingRef.current) return;
+    voiceProcessingRef.current = true;
+    recognitionRef.current?.stop();
     setDestinationBoardText(`LISTENING: "${transcript}"`);
 
     let clean = transcript.toLowerCase();
@@ -89,17 +112,36 @@ export const AppShell: React.FC = () => {
     try {
       const response = await apiClient.sendVoiceIntent(clean || transcript, sessionId, profile);
       setDestinationBoardText(response.spokenReply);
-      speakText(response.spokenReply, profile.language);
 
-      if ((response.uiAction.type === 'SHOW_TRIPS' || response.uiAction.type === 'ASK_CONFIRM') && response.uiAction.trips) {
+      const resumeListening = () => {
+        voiceProcessingRef.current = false;
+        if (!voiceSessionActiveRef.current) return;
+        window.setTimeout(() => {
+          const current = recognitionRef.current;
+          if (!current || !voiceSessionActiveRef.current) return;
+          try { current.start(); } catch { /* already listening */ }
+        }, 300);
+      };
+
+      if (response.uiAction.type === 'SHOW_TRIPS' && response.uiAction.trips) {
+        voiceSessionActiveRef.current = false;
+        speakText(response.spokenReply, profile.language);
         navigate('/app/book', { state: { voiceResponse: response } });
+      } else if (response.uiAction.type === 'ASK_CONFIRM' && response.uiAction.trips) {
+        speakText(response.spokenReply, profile.language, resumeListening);
       } else if (response.uiAction.type === 'BOOKED' && response.uiAction.booking) {
+        voiceSessionActiveRef.current = false;
+        speakText(response.spokenReply, profile.language);
         setActiveBooking(response.uiAction.booking);
         setBookingTimestamp(Date.now());
         navigate('/app/tickets');
       } else if (response.uiAction.type === 'SHOW_TRACKING') {
-        navigate('/app/track');
+        voiceSessionActiveRef.current = false;
+        speakText(response.spokenReply, profile.language);
+        navigate(useStore.getState().activeBooking ? '/app/tickets' : '/app/track');
       } else if (response.uiAction.type === 'SOS') {
+        voiceSessionActiveRef.current = false;
+        speakText(response.spokenReply, profile.language);
         try {
           const booking = useStore.getState().activeBooking;
           const result = await apiClient.sendSos(booking?.id, null, null, profile);
@@ -113,20 +155,30 @@ export const AppShell: React.FC = () => {
           setDestinationBoardText(message);
           speakText(message, profile.language);
         }
+      } else {
+        speakText(response.spokenReply, profile.language, resumeListening);
       }
     } catch (err) {
       console.warn('Voice processing error:', err);
       const errMsg = 'Sorry, could not process voice request. Please try again.';
       setDestinationBoardText(errMsg);
-      speakText(errMsg, profile.language);
+      speakText(errMsg, profile.language, () => {
+        voiceProcessingRef.current = false;
+        if (voiceSessionActiveRef.current) {
+          try { recognitionRef.current?.start(); } catch { /* already listening */ }
+        }
+      });
     } finally {
-      setIsListening(false);
+      if (!voiceSessionActiveRef.current) voiceProcessingRef.current = false;
     }
   };
 
   const startVoice = () => {
     vibrateDevice(80);
     if (!isSpeechRecognitionSupported()) {
+      voiceSessionActiveRef.current = false;
+      voiceProcessingRef.current = false;
+      setIsListening(false);
       setDestinationBoardText('Speech recognition not supported in this browser. Please use keyboard or buttons.');
       return;
     }
@@ -136,17 +188,32 @@ export const AppShell: React.FC = () => {
         try { recognitionRef.current.abort(); } catch {}
       }
 
+      voiceSessionActiveRef.current = true;
+      voiceProcessingRef.current = false;
       const rec = createSpeechRecognizer(
         profile.language,
         (transcript) => {
           processVoiceTranscript(transcript);
         },
-        () => {
+        (error) => {
+          if (error === 'no-speech' || error === 'aborted') return;
+          voiceSessionActiveRef.current = false;
+          voiceProcessingRef.current = false;
           setIsListening(false);
+          setDestinationBoardText(error === 'not-allowed'
+            ? 'Microphone access is blocked. Allow microphone access in your browser, then try again.'
+            : `Voice recognition stopped (${error}). Please try again or use the booking form.`);
         },
         () => {
-          setIsListening(false);
-        }
+          if (voiceSessionActiveRef.current && !voiceProcessingRef.current) {
+            window.setTimeout(() => {
+              try { rec?.start(); } catch { /* already listening */ }
+            }, 300);
+          } else if (!voiceSessionActiveRef.current) {
+            setIsListening(false);
+          }
+        },
+        true
       );
 
       if (rec) {
@@ -157,14 +224,20 @@ export const AppShell: React.FC = () => {
         setDestinationBoardText(listeningMsg);
       }
     } catch {
+        voiceSessionActiveRef.current = false;
+        voiceProcessingRef.current = false;
       setIsListening(false);
     }
   };
 
   const stopVoice = () => {
+    voiceSessionActiveRef.current = false;
+    voiceProcessingRef.current = false;
     if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch {}
+      try { recognitionRef.current.abort(); } catch {}
+      recognitionRef.current = null;
     }
+    window.speechSynthesis?.cancel();
     setIsListening(false);
   };
 
