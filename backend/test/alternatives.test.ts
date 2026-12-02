@@ -30,3 +30,20 @@ test('new Kolkata demo stops resolve to accessible sample departures', () => {
   assert.equal(result.exact?.ramp, true)
   assert.equal(result.exact?.baysFree, 1)
 })
+
+test('all six demo routes have departures across the service day', () => {
+  const routeDepartures = new Map<string, number[]>()
+  for (const trip of trips) {
+    const departures = routeDepartures.get(trip.route) || []
+    departures.push(Number(trip.departs.replace(':', '')))
+    routeDepartures.set(trip.route, departures)
+  }
+
+  assert.equal(routeDepartures.size, 6)
+  for (const departures of routeDepartures.values()) {
+    assert.ok(departures.length >= 5)
+  }
+  const allDepartures = [...routeDepartures.values()].flat()
+  assert.equal(Math.min(...allDepartures), 715)
+  assert.equal(Math.max(...allDepartures), 1655)
+})

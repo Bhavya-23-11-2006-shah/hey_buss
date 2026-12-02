@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleIntent } from '../src/voice'
-import { findAlternatives, kolkataMinutes, kolkataToday, nextServiceDateForTime, trips } from '../src/store'
+import { findAlternatives, kolkataMinutes, kolkataToday, minutes, nextServiceDateForTime, trips } from '../src/store'
 import type { Profile } from '../src/types'
 
 const profile: Profile = {
@@ -16,17 +16,21 @@ test('voice booking understands a short next-bus request and confirms it', async
   const original = { status: trip.status, baysFree: trip.baysFree }
   trip.status = 'ON_TIME'
   trip.baysFree = 2
+  const routeTrips = trips
+    .filter(item => item.from === 'Esplanade' && item.to === 'Salt Lake Sector V')
+    .sort((a, b) => minutes(a.departs) - minutes(b.departs))
+  const expectedTrip = routeTrips.find(item => minutes(item.departs) >= kolkataMinutes()) || routeTrips[0]
 
   try {
     const sessionId = `voice-next-${Date.now()}`
     const prompt = await handleIntent('book next bus from Esplanade to Salt Lake', sessionId, profile)
     assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
-    assert.equal(prompt.uiAction.trips?.exact?.id, 'HB-801')
+    assert.equal(prompt.uiAction.trips?.exact?.id, expectedTrip.id)
     assert.equal(prompt.entities.from, 'Esplanade')
 
     const confirmed = await handleIntent('yes', sessionId, profile)
     assert.equal(confirmed.uiAction.type, 'BOOKED')
-    assert.equal(confirmed.uiAction.booking?.tripId, 'HB-801')
+    assert.equal(confirmed.uiAction.booking?.tripId, expectedTrip.id)
   } finally {
     trip.status = original.status
     trip.baysFree = original.baysFree

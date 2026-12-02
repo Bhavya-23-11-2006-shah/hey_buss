@@ -132,20 +132,38 @@ export const MOCK_STOPS: Stop[] = [
 ];
 
 export const MOCK_TRIPS: Trip[] = [
+  { id: "HB-805", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "07:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-805" },
   { id: "HB-801", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-801" },
   { id: "HB-802", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:48", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-802" },
   { id: "HB-803", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB04A-803" },
   { id: "HB-804", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:18", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-804" },
+  { id: "HB-806", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "10:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-806" },
+  { id: "HB-807", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "15:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-807" },
+  { id: "HB-903", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "07:50", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-903" },
   { id: "HB-901", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "09:35", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "WB19-901" },
   { id: "HB-902", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "10:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB19-902" },
+  { id: "HB-904", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "12:15", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-904" },
+  { id: "HB-905", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "16:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-905" },
+  { id: "HB-1003", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "07:45", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1003" },
   { id: "HB-1001", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "09:40", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1001" },
   { id: "HB-1002", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "10:15", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1002" },
+  { id: "HB-1004", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "12:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1004" },
+  { id: "HB-1005", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "16:20", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1005" },
+  { id: "HB-1103", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "08:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1103" },
   { id: "HB-1101", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "11:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1101" },
   { id: "HB-1102", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "11:40", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "DEMO-1102" },
+  { id: "HB-1104", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "13:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1104" },
+  { id: "HB-1105", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "16:40", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1105" },
+  { id: "HB-1203", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "07:25", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1203" },
   { id: "HB-1201", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "12:20", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1201" },
   { id: "HB-1202", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "12:50", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1202" },
+  { id: "HB-1204", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "10:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1204" },
+  { id: "HB-1205", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "15:50", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1205" },
+  { id: "HB-1303", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "07:15", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1303" },
   { id: "HB-1301", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "14:15", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "DEMO-1301" },
   { id: "HB-1302", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "14:45", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1302" },
+  { id: "HB-1304", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "11:45", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1304" },
+  { id: "HB-1305", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "16:55", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1305" },
 ];
 
 export const MOCK_ROUTE_OPTIONS = Array.from(
@@ -170,7 +188,9 @@ const MOCK_STOP_ALIASES: Record<string, string[]> = {
 };
 
 function timeForNextSampleTrip(from: string, to: string): string {
-  return MOCK_TRIPS.find((trip) => trip.from === from && trip.to === to)?.departs || '08:30';
+  return MOCK_TRIPS
+    .filter((trip) => trip.from === from && trip.to === to)
+    .sort((a, b) => toMinutes(a.departs) - toMinutes(b.departs))[0]?.departs || '08:30';
 }
 
 // Helper to calculate minutes offset
@@ -545,8 +565,11 @@ export const apiClient = {
       state.time = recognizedTime;
       state.travelDate = getKolkataDateForTime(state.time);
     } else if (clean.includes("next") && mentionedStops.length) {
-      const routeTrip = MOCK_TRIPS.find((trip) => trip.from === state.from && trip.to === state.to && toMinutes(trip.departs) >= toMinutes(getKolkataTime()))
-        || MOCK_TRIPS.find((trip) => trip.from === state.from && trip.to === state.to);
+      const routeTrips = MOCK_TRIPS
+        .filter((trip) => trip.from === state.from && trip.to === state.to)
+        .sort((a, b) => toMinutes(a.departs) - toMinutes(b.departs));
+      const routeTrip = routeTrips.find((trip) => toMinutes(trip.departs) >= toMinutes(getKolkataTime()))
+        || routeTrips[0];
       if (routeTrip) {
         state.time = routeTrip.departs;
         state.travelDate = getKolkataDateForTime(routeTrip.departs);

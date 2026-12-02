@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { checkBackendHealth, MOCK_ROUTE_OPTIONS, MOCK_STOPS } from '../api/client';
+import { checkBackendHealth, MOCK_ROUTE_OPTIONS, MOCK_STOPS, MOCK_TRIPS } from '../api/client';
 import { formatTravelDate, getKolkataTime, getKolkataToday, getNextDemoDeparture, toMinutes } from '../utils/schedule';
 import { Button } from '../components/ui/Button';
 import { StatTile } from '../components/ui/StatTile';
@@ -27,14 +27,14 @@ export const HomePage: React.FC = () => {
     )
   ));
 
-  const [nextService, setNextService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+  const [nextService, setNextService] = useState(() => getNextDemoDeparture(MOCK_TRIPS, new Date(), profile.needs.includes('wheelchair')));
   const [liveBookingUnavailable, setLiveBookingUnavailable] = useState(false);
   const isListening = ['permission', 'listening', 'processing'].includes(voiceStatus);
   const listeningTranscript = voiceTranscript || (/^(LISTENING|HEARING):/.test(destinationBoardText) ? destinationBoardText : '');
   const voiceError = voiceStatus === 'error' ? destinationBoardText : null;
 
   useEffect(() => {
-    const refresh = () => setNextService(getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+    const refresh = () => setNextService(getNextDemoDeparture(MOCK_TRIPS, new Date(), profile.needs.includes('wheelchair')));
     refresh();
     const interval = window.setInterval(refresh, 60_000);
     return () => window.clearInterval(interval);

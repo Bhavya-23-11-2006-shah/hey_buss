@@ -226,7 +226,13 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
     const travelDate = session.slots.travelDate || nextServiceDateForTime(session.slots.time!)
     session.slots.travelDate = travelDate
     const alternatives = findAlternatives(session.slots.time!, profile.needs, session.slots.from, session.slots.to, travelDate)
-    const trip = alternatives.exact || alternatives.earlier || alternatives.later
+    const nearbyTrips = [alternatives.earlier, alternatives.later]
+      .filter((candidate): candidate is Trip => candidate !== null)
+      .sort((a, b) =>
+        Math.abs(minutes(a.departs) - minutes(session.slots.time!)) -
+        Math.abs(minutes(b.departs) - minutes(session.slots.time!))
+      )
+    const trip = alternatives.exact || nearbyTrips[0]
     if (!trip) {
       return {
         intent: 'SEARCH_TRIP', entities: session.slots,

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { ALLOW_DEMO_FALLBACK, apiClient, checkBackendHealth, IS_REAL_BACKEND, MOCK_ROUTE_OPTIONS } from '../api/client';
+import { ALLOW_DEMO_FALLBACK, apiClient, checkBackendHealth, IS_REAL_BACKEND, MOCK_ROUTE_OPTIONS, MOCK_TRIPS } from '../api/client';
 import type { Trip, TripsSearchResult } from '../types';
 import { Button } from '../components/ui/Button';
 import { TripCard } from '../components/TripCard';
@@ -42,7 +42,7 @@ export const BookPage: React.FC = () => {
   const initialVoice = location.state?.voiceResponse;
   const initialDestination = location.state?.destination || initialVoice?.entities?.to;
   const initialOrigin = initialVoice?.entities?.from || (initialDestination === 'Airport Gate 3' ? 'Howrah Station' : 'Esplanade');
-  const [initialService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
+  const [initialService] = useState(() => getNextDemoDeparture(MOCK_TRIPS, new Date(), profile.needs.includes('wheelchair')));
   const [step, setStep] = useState<1 | 2 | 3>(initialVoice?.uiAction?.trips ? 2 : 1);
 
   // Form states for the Kolkata sample stops
