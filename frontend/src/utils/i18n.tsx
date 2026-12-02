@@ -224,6 +224,8 @@ const hindi: Record<string, string> = {
   Emergency: 'आपातकाल',
   'Frequently Asked Questions': 'अक्सर पूछे जाने वाले सवाल',
   'Help:': 'मदद:',
+  'Emergency transit support': 'आपातकालीन यात्रा सहायता',
+  'Communication phrases': 'संवाद के वाक्य',
   'Accessibility support, tap-to-speak phrases, voice command cheat sheet, and emergency transit contacts.': 'सुगम्यता सहायता, टैप करके बुलवाने वाले वाक्य, आवाज़ निर्देश और आपातकालीन संपर्क।',
   '1. Where would you like to travel?': '1. आप कहाँ जाना चाहते हैं?',
   'Boarding Stop (Origin)': 'चढ़ने का स्टॉप (शुरुआत)',
@@ -408,10 +410,14 @@ const extraHindi: Record<string, string> = {
   'I could not hear that. Please try again.': 'मैं सुन नहीं पाया। कृपया फिर कोशिश करें।',
   'Listening. Where would you like to go?': 'सुन रहा हूँ। आप कहाँ जाना चाहते हैं?',
   'Please wait for me to take my seat.': 'कृपया मेरे बैठने तक रुकें।',
-  'Is this bus going to Salt Lake Sector V?': 'क्या यह बस Salt Lake Sector V जाएगी?',
+  'Is this bus going to Salt Lake Sector V?': 'क्या यह बस साल्ट लेक सेक्टर पाँच जाएगी?',
   'Which stop is next?': 'अगला स्टॉप कौन-सा है?',
-  'I need assistance getting off at Howrah Station.': 'Howrah Station पर उतरने में मुझे मदद चाहिए।',
+  'I need assistance getting off at Howrah Station.': 'मुझे हावड़ा स्टेशन पर उतरने में सहायता चाहिए।',
   'Please guide me to the priority wheelchair bay.': 'कृपया मुझे व्हीलचेयर के लिए आरक्षित जगह तक पहुँचाएँ।',
+  'Speak aloud: Please lower the wheelchair ramp.': 'आवाज़ में सुनाएँ: कृपया व्हीलचेयर रैंप नीचे करें।',
+  'Speak aloud: Please wait for me to take my seat.': 'आवाज़ में सुनाएँ: कृपया मेरे बैठने तक रुकें।',
+  'Speak aloud: Is this bus going to Salt Lake Sector V?': 'आवाज़ में सुनाएँ: क्या यह बस साल्ट लेक सेक्टर पाँच जाएगी?',
+  'Speak aloud: Please guide me to the priority wheelchair bay.': 'आवाज़ में सुनाएँ: कृपया मुझे व्हीलचेयर के लिए आरक्षित जगह तक पहुँचाएँ।',
   'Please let me know when Esplanade is approaching': 'Esplanade आने पर कृपया मुझे बताएँ।',
   blind: 'दृष्टिबाधित',
   deaf: 'बधिर',
@@ -689,6 +695,13 @@ const hindiPatterns: Array<[RegExp, string]> = [
 
 export function translateText(text: string, language: 'en' | 'hi'): string {
   if (language !== 'hi') return text;
+  const trimmed = text.trim();
+  if (!trimmed) return text;
+  if (trimmed !== text) {
+    const leading = text.match(/^\s*/u)?.[0] || '';
+    const trailing = text.match(/\s*$/u)?.[0] || '';
+    return `${leading}${translateText(trimmed, language)}${trailing}`;
+  }
   const exact = hindi[text] || extraHindi[text];
   if (exact) return exact;
   const separator = text.includes(' • ') ? ' • ' : text.includes(', ') ? ', ' : null;
