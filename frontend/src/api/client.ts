@@ -46,7 +46,6 @@ export async function checkBackendHealth(): Promise<BackendHealth> {
     window.clearTimeout(timeout);
   }
 }
-
 let fallbackActive = !IS_REAL_BACKEND;
 
 function setFallbackActive(active: boolean, operation?: string) {
@@ -187,6 +186,259 @@ const MOCK_STOP_ALIASES: Record<string, string[]> = {
   Shyambazar: ["श्यामबाजार", "श्यामबाज़ार"],
 };
 
+const MOCK_STOP_HINDI_LABELS: Record<string, string> = {
+  Esplanade: "एस्प्लेनेड",
+  Sealdah: "सियालदह",
+  "Park Circus": "पार्क सर्कस",
+  "Howrah Station": "हावड़ा स्टेशन",
+  "Salt Lake Sector V": "साल्ट लेक सेक्टर पाँच",
+  "College Street": "कॉलेज स्ट्रीट",
+  Tollygunge: "टॉलीगंज",
+  "Airport Gate 3": "एयरपोर्ट गेट तीन",
+  "Park Street": "पार्क स्ट्रीट",
+  Gariahat: "गरियाहाट",
+  "Jadavpur 8B": "जादवपुर 8बी",
+  "New Town Action Area I": "न्यू टाउन एक्शन एरिया एक",
+  "Victoria Memorial": "विक्टोरिया मेमोरियल",
+  Shyambazar: "श्यामबाज़ार",
+};
+
+function getMentionedMockStops(text: string) {
+  return MOCK_STOPS
+    .map((stop) => {
+      const aliases = [stop.name, ...(MOCK_STOP_ALIASES[stop.name] || [])];
+      const position = aliases.reduce((first, alias) => {
+        const index = text.indexOf(alias.toLowerCase());
+        return index >= 0 && (first < 0 || index < first) ? index : first;
+      }, -1);
+      return { name: stop.name, position };
+    })
+    .filter((stop) => stop.position >= 0)
+    .sort((a, b) => a.position - b.position);
+}
+
+function getMockRouteInfo(
+  text: string,
+  profile: Profile,
+  state: MockSessionState
+): VoiceIntentResponse | null {
+  const asksRouteInfo = /\b(route|routes|line|stop|stops|stoppage|stoppages|via|schedule|times?|timings?|departures?|when|next bus|wheelchair|ramp|accessible|accessibility|fare|price|cost|how long|travel time|duration|arrival time|how far|what can i ask|about|which bus|what bus|today|tomorrow)\b|मार्ग|रास्ता|स्टॉप|ठहराव|समय|अगली बस|व्हीलचेयर|रैंप|सुगम|दिव्यांग|किराया|कीमत|कितना समय|कब पहुँच|क्या पूछ|आज|कल/u.test(text);
+  const asksSchedule = /\b(schedule|times?|timings?|departures?|what time|when|next bus|first bus|last bus|today|tomorrow)\b|समय|अगली बस|पहली बस|आखिरी बस|आज|कल/u.test(text);
+  const asksFullSchedule = /\b(schedule|times|timings?|departures?|all times)\b|समय-सारणी|समय सारणी/u.test(text);
+  const asksNext = /\b(next bus|next departure)\b|अगली बस/u.test(text);
+  const asksTomorrow = /\b(tomorrow|next day)\b|कल/u.test(text);
+  const asksToTakeNext = /\b(?:take|get|catch|ride|board)\s+(?:the\s+)?next(?:\s+accessible)?\s+bus\b|अगली बस लें/u.test(text);
+  const isBookingRequest = /\b(?:book|reserve|ticket|booking)\b|बुक|आरक्षित/u.test(text);
+  const asksUnavailableMetric = /\b(fare|price|cost|how long|travel time|duration|arrival time|how far)\b|किराया|कीमत|कितना समय|कब पहुँच/u.test(text);
+  const routeTrips = [...new Set(MOCK_TRIPS.map((trip) => trip.route))];
+  const routeCode = routeTrips.find((route) => new RegExp(`\\b${route}\\b`, "i").test(text));
+  const mentionedStops = getMentionedMockStops(text);
+  const asksAllRoutes = asksSchedule && (/\b(?:all|every)\b|सभी|सारे|सारी|हर/u.test(text));
+  const asksGeneralHelp = /\bwhat can i ask\b|\bwhat can you do\b/i.test(text);
+  const hasRouteContext = Boolean(routeCode) || mentionedStops.length > 0 || /\b(routes?|lines?)\b|मार्ग|रास्ता/u.test(text);
+  if (isBookingRequest || asksToTakeNext || ((!asksRouteInfo || (!hasRouteContext && !asksSchedule)) && !asksGeneralHelp && !asksUnavailableMetric)) return null;
+
+  const matchingTrips = routeCode
+    ? MOCK_TRIPS.filter((trip) => trip.route === routeCode)
+    : mentionedStops.length >= 2
+      ? MOCK_TRIPS.filter((trip) => trip.from === mentionedStops[0].name && trip.to === mentionedStops[1].name)
+      : mentionedStops.length === 1
+        ? MOCK_TRIPS.filter((trip) => trip.from === mentionedStops[0].name || trip.to === mentionedStops[0].name)
+        : state.routeContext && !asksAllRoutes
+          ? MOCK_TRIPS.filter((trip) => trip.from === state.routeContext?.from && trip.to === state.routeContext?.to)
+          : [];
+  const sortedTrips = [...matchingTrips].sort((a, b) => toMinutes(a.departs) - toMinutes(b.departs));
+  const route = sortedTrips[0];
+  const hindi = profile.language === "hi";
+  const label = (name: string) => hindi ? MOCK_STOP_HINDI_LABELS[name] || name : name;
+  const asksFare = /\b(fare|price|cost)\b|किराया|कीमत/u.test(text);
+  const asksDuration = /\b(how long|travel time|duration|how far|arrival time)\b|कितना समय|कब पहुँच/u.test(text);
+  const routeIsUnambiguous = routeCode !== undefined ||
+    mentionedStops.length >= 2 ||
+    (mentionedStops.length === 1 && new Set(sortedTrips.map((trip) => trip.route)).size === 1);
+  if (route && routeIsUnambiguous) {
+    state.routeContext = { from: route.from, to: route.to };
+  }
+
+  if (!route) {
+    if (mentionedStops.length >= 2) {
+      const spokenReply = hindi
+        ? `डेमो समय-सारणी में ${label(mentionedStops[0].name)} से ${label(mentionedStops[1].name)} तक कोई सीधा मार्ग सूचीबद्ध नहीं है।`
+        : `There is no direct route from ${mentionedStops[0].name} to ${mentionedStops[1].name} in the demo schedule.`;
+      return {
+        intent: "ROUTE_INFO",
+        entities: { from: mentionedStops[0].name, to: mentionedStops[1].name },
+        spokenReply,
+        uiAction: { type: "NONE" },
+        needsConfirmation: false,
+      };
+    }
+
+    const listedRoutes = [...new Map(MOCK_TRIPS.map((trip) => [trip.route, trip])).values()];
+    const informationParts: string[] = [];
+    if (asksSchedule && asksNext && !asksFullSchedule) {
+      const descriptions = listedRoutes.map((trip) => hindi
+        ? `${trip.route}: ${label(trip.from)} से ${label(trip.to)}`
+        : `${trip.route}: ${trip.from} to ${trip.to}`
+      ).join("; ");
+      informationParts.push(hindi
+        ? `अगली बस का सही समय बताने के लिए मार्ग नंबर या शुरुआत और मंज़िल बताएं। नमूना मार्ग: ${descriptions}।`
+        : `Name a route or both stops for its next departure. Sample routes: ${descriptions}.`);
+    } else if (asksSchedule) {
+      const schedules = listedRoutes.map((routeTrip) => {
+        const times = MOCK_TRIPS
+          .filter((trip) => trip.route === routeTrip.route)
+          .sort((a, b) => toMinutes(a.departs) - toMinutes(b.departs))
+          .map((trip) => trip.departs)
+          .join(", ");
+        return hindi
+          ? `${routeTrip.route} (${label(routeTrip.from)} से ${label(routeTrip.to)}): ${times}`
+          : `${routeTrip.route} (${routeTrip.from} to ${routeTrip.to}): ${times}`;
+      });
+      informationParts.push(hindi
+        ? `सभी नमूना मार्गों के सूचीबद्ध प्रस्थान समय: ${schedules.join("; ")}। यह डेमो समय-सारणी है, लाइव सेवा नहीं।`
+        : `Listed sample departure times for all routes: ${schedules.join("; ")}. This is a demo timetable, not live service.`);
+    }
+    if (asksTomorrow && asksSchedule) {
+      informationParts.push(hindi
+        ? "यह नमूना समय-सारणी रोज़ दोहराई जाती है; इसमें कल के लाइव बदलाव उपलब्ध नहीं हैं।"
+        : "This sample timetable repeats daily; live changes for tomorrow are not available.");
+    }
+    if (asksFare) informationParts.push(hindi
+      ? "इस डेमो में वास्तविक किराया राशि उपलब्ध नहीं है। बुकिंग का किराया ऑपरेटर से जाँचें।"
+      : "This demo does not contain real fare amounts. Check the fare with the operator.");
+    if (asksDuration) informationParts.push(hindi
+      ? "इस डेमो में यात्रा की अवधि या लाइव आगमन समय उपलब्ध नहीं है।"
+      : "This demo does not include trip durations or live arrival times.");
+    if (informationParts.length) {
+      return {
+        intent: "ROUTE_INFO",
+        entities: {},
+        spokenReply: informationParts.join(" "),
+        uiAction: { type: "NONE" },
+        needsConfirmation: false,
+      };
+    }
+
+    const descriptions = listedRoutes.map((trip) => hindi
+      ? `${trip.route}: ${label(trip.from)} से ${label(trip.to)}`
+      : `${trip.route}: ${trip.from} to ${trip.to}`
+    ).join("; ");
+    const spokenReply = hindi
+      ? `मैं नमूना मार्ग, स्टॉप, समय और रैंप की जानकारी दे सकता हूँ। मार्ग: ${descriptions}। किसी मार्ग का नाम पूछें।`
+      : `I can answer about sample routes, listed stops, times, and ramp availability. Routes include ${descriptions}. Ask about a route or stop.`;
+    return { intent: "ROUTE_INFO", entities: {}, spokenReply, uiAction: { type: "NONE" }, needsConfirmation: false };
+  }
+
+  const asksStops = /\b(stops?|stoppages?|via|pass(?:es)? through|where does|how many stops?)\b|स्टॉप|ठहराव|कहाँ/u.test(text);
+  const asksAccessibility = /\b(wheelchair|ramp|accessible|accessibility|step[- ]free)\b|व्हीलचेयर|रैंप|सुगम|दिव्यांग/u.test(text);
+  const asksStopFacilities = /\b(facilit(?:y|ies)|entrance|boarding|tactile|shelter|accessible stop|stop access)\b|सुविधा|प्रवेश|चढ़ने/u.test(text) ||
+    (asksAccessibility && mentionedStops.length === 1 && !routeCode);
+  const requestedTime = extractVoiceTime(text);
+  const suitableTrips = sortedTrips
+    .filter((trip) => trip.status !== "FULL" && trip.status !== "CANCELLED")
+    .filter((trip) => !(profile.needs.includes("wheelchair") || asksAccessibility) || (trip.ramp && trip.baysFree > 0));
+  const parts = [hindi
+    ? `नमूना मार्ग ${route.route}: ${label(route.from)} से ${label(route.to)} तक।`
+    : `Sample route ${route.route} runs from ${route.from} to ${route.to}.`];
+
+  if (!routeCode && mentionedStops.length === 1 && new Set(sortedTrips.map((trip) => trip.route)).size > 1) {
+    const options = [...new Map(sortedTrips.map((trip) => [trip.route, trip])).values()]
+      .map((trip) => hindi
+        ? `${trip.route}: ${label(trip.from)} से ${label(trip.to)}`
+        : `${trip.route}: ${trip.from} to ${trip.to}`);
+    const stop = MOCK_STOPS.find((item) => item.name === mentionedStops[0].name);
+    const details = asksStopFacilities && stop
+      ? (hindi
+        ? ` डेमो स्टॉप नोट: ${stop.note} स्टॉप की जानकारी ऑपरेटर से सत्यापित नहीं है।`
+        : ` Sample stop note: ${stop.note} Stop details are not operator-verified.`)
+      : "";
+    return {
+      intent: "ROUTE_INFO",
+      entities: {},
+      spokenReply: hindi
+        ? `${label(mentionedStops[0].name)} एक से अधिक नमूना मार्गों पर है: ${options.join("; ")}। सही समय या स्टॉप की जानकारी के लिए मार्ग नंबर या शुरुआत और मंज़िल बताएं।${details}`
+        : `${mentionedStops[0].name} appears on more than one sample route: ${options.join("; ")}. Name the route or both your starting stop and destination for exact times or stop information.${details}`,
+      uiAction: { type: "NONE" },
+      needsConfirmation: false,
+    };
+  }
+
+  if (asksStops || (!asksSchedule && !asksAccessibility && !asksStopFacilities && !asksFare && !asksDuration)) {
+    parts.push(hindi
+      ? `इस डेमो में केवल शुरुआती स्टॉप ${label(route.from)} और अंतिम स्टॉप ${label(route.to)} दर्ज हैं। बीच के स्टॉप की सूची उपलब्ध नहीं है।`
+      : `The demo records ${route.from} as the starting stop and ${route.to} as the destination. Intermediate stops are not configured, so I cannot provide a complete stop-by-stop list.`);
+  }
+  if (asksSchedule && !asksDuration) {
+    if (asksFullSchedule || !asksNext) {
+      parts.push(hindi
+        ? `सूचीबद्ध प्रस्थान समय: ${sortedTrips.map((trip) => trip.departs).join(", ")}।`
+        : `Listed departure times: ${sortedTrips.map((trip) => trip.departs).join(", ")}.`);
+    }
+    if (asksNext) {
+      const nextToday = suitableTrips.find((trip) => toMinutes(trip.departs) >= toMinutes(getKolkataTime()));
+      const next = nextToday || suitableTrips[0];
+      parts.push(nextToday
+        ? (hindi ? `आज की अगली सूचीबद्ध नमूना बस ${nextToday.departs} बजे है।` : `The next listed sample departure today is ${nextToday.departs}.`)
+        : next
+          ? (hindi
+            ? `अगली सूचीबद्ध नमूना बस कल ${next.departs} बजे है; यह समय-सारणी रोज़ दोहराई जाती है।`
+            : `The next listed sample departure is tomorrow at ${next.departs}; this sample timetable repeats daily.`)
+          : (hindi ? "इस मार्ग पर कोई उपलब्ध सुगम नमूना बस सूचीबद्ध नहीं है।" : "No available accessible sample departures are listed for this route."));
+    }
+    if (asksTomorrow) {
+      parts.push(hindi
+        ? "यह नमूना समय-सारणी रोज़ दोहराई जाती है; इसमें कल के लाइव बदलाव उपलब्ध नहीं हैं।"
+        : "This sample timetable repeats daily; live changes for tomorrow are not available.");
+    }
+  }
+  if (asksAccessibility) {
+    const available = sortedTrips.filter((trip) => trip.ramp && trip.baysFree > 0);
+    const unavailable = sortedTrips.filter((trip) => !trip.ramp || trip.baysFree < 1);
+    const selected = requestedTime ? sortedTrips.find((trip) => trip.departs === requestedTime) : undefined;
+    parts.push(selected
+      ? (hindi
+        ? `${requestedTime} बजे की नमूना बस में ${selected.ramp && selected.baysFree > 0 ? "रैंप और खाली व्हीलचेयर जगह उपलब्ध है" : "रैंप या खाली व्हीलचेयर जगह उपलब्ध नहीं है"}।`
+        : `The ${requestedTime} sample departure ${selected.ramp && selected.baysFree > 0 ? "has a listed ramp and an available wheelchair bay" : "does not have both a listed ramp and a free wheelchair bay"}.`)
+      : (hindi
+        ? `${available.length} में से ${sortedTrips.length} सूचीबद्ध प्रस्थान में रैंप और खाली जगह दर्ज है${unavailable.length ? `; ${unavailable.map((trip) => trip.departs).join(", ")} पर यह उपलब्ध नहीं है` : ""}।`
+        : `${available.length} of ${sortedTrips.length} listed departures show a ramp and free bay${unavailable.length ? `; they are not listed at ${unavailable.map((trip) => trip.departs).join(", ")}` : ""}.`));
+  }
+  if (asksStopFacilities && mentionedStops.length === 1) {
+    const stop = MOCK_STOPS.find((item) => item.name === mentionedStops[0].name);
+    if (stop) {
+      parts.push(hindi
+        ? `डेमो स्टॉप नोट: ${stop.note} स्टॉप की जानकारी ऑपरेटर से सत्यापित नहीं है।`
+        : `Sample stop note: ${stop.note} Stop details are not operator-verified.`);
+    }
+  }
+  if (asksFare) {
+    parts.push(profile.disabilityFareEligible === true
+      ? (hindi
+        ? "आपकी डेमो प्रोफ़ाइल में दिव्यांग यात्री के लिए शून्य किराया दिखाया गया है। यह वास्तविक ऑपरेटर किराया नहीं है।"
+        : "Your demo profile shows zero fare for disability eligibility. This is not an operator-verified fare.")
+      : (hindi
+        ? "इस डेमो में वास्तविक किराया राशि उपलब्ध नहीं है। ऑपरेटर से किराया जाँचें।"
+        : "This demo does not contain real fare amounts. Check the fare with the operator."));
+  }
+  if (asksDuration) {
+    parts.push(hindi
+      ? "इस डेमो में यात्रा की अवधि या लाइव आगमन समय उपलब्ध नहीं है।"
+      : "This demo does not include trip durations or live arrival times.");
+  }
+  parts.push(hindi
+    ? "समय और सुगम्यता की जानकारी केवल डेमो डेटा है, लाइव सेवा नहीं।"
+    : "Times and accessibility details are sample data, not live service information.");
+
+  return {
+    intent: "ROUTE_INFO",
+    entities: { from: route.from, to: route.to },
+    spokenReply: parts.join(" "),
+    uiAction: { type: "NONE" },
+    needsConfirmation: false,
+  };
+}
+
 function timeForNextSampleTrip(from: string, to: string): string {
   return MOCK_TRIPS
     .filter((trip) => trip.from === from && trip.to === to)
@@ -206,6 +458,7 @@ interface MockSessionState {
   step: "IDLE" | "AWAITING_TIME" | "AWAITING_CONFIRM";
   from: string;
   to: string;
+  routeContext: { from: string; to: string } | null;
   time: string;
   travelDate: string;
   selectedTrip: Trip | null;
@@ -220,6 +473,7 @@ function getSessionState(sessionId: string): MockSessionState {
       step: "IDLE",
       from: "Esplanade",
       to: "Salt Lake Sector V",
+      routeContext: null,
       time: getKolkataTime(),
       travelDate: getKolkataToday(),
       selectedTrip: null,
@@ -375,14 +629,19 @@ export const apiClient = {
     let reason = exact
       ? `${time} is available.`
       : `Closest buses for ${from} to ${to}, within three hours of the requested time.`;
-    if (isToday && last && currentMinutes > toMinutes(last.departs) && !nearby.length) {
-      reason = `This sample service runs from ${first?.departs} to ${last.departs}. No more buses are listed today.`;
+    if (isToday && usable.length && !bookable.length) {
+      reason = `This sample service runs from ${first?.departs} to ${last?.departs}. No more buses are listed today.`;
     } else if (!nearby.length && first && target < toMinutes(first.departs)) {
       reason = `This sample service runs from ${first.departs} to ${last?.departs}. The first bus is ${first.departs}; no bus is available within three hours of ${time}.`;
     } else if (last && target > toMinutes(last.departs)) {
-      reason = `This sample service runs from ${first?.departs} to ${last.departs}. No more buses are listed today.`;
+      reason = `This sample service runs from ${first?.departs} to ${last.departs}. No later departure is listed for this date.`;
     }
-    return { exact, earlier, later, trips: nearby, reason };
+    if (!usable.length) {
+      reason = routeTrips.some((trip) => trip.departs === time)
+        ? `${time} is full or does not meet the accessibility requirements.`
+        : "No listed departures meet the selected accessibility needs.";
+    }
+    return { exact, earlier, later, trips: nearby, available: bookable, reason };
   },
 
   async sendVoiceIntent(
@@ -412,7 +671,9 @@ export const apiClient = {
     const state = getSessionState(sessionId);
 
     // Emergency / SOS
-    if (clean.includes("sos") || clean.includes("emergency") || clean.includes("help me")) {
+    if (/\b(sos|emergency|send help)\b|आपातकाल|बचाओ|मदद\s+(?:भेजें|भेजो|बुलाएँ|बुलाओ)/iu.test(clean)) {
+      state.selectedTrip = null;
+      state.step = "IDLE";
       return {
         intent: "SOS",
         entities: {},
@@ -425,20 +686,44 @@ export const apiClient = {
       };
     }
 
+    if (/\b(joke|funny|make me laugh)\b|चुटकुल|मज़ाक|मजाक/iu.test(clean) && state.step !== "AWAITING_CONFIRM") {
+      return {
+        intent: "HELP",
+        entities: {},
+        spokenReply: profile.language === "hi"
+          ? "बस कैलेंडर क्यों लाई? ताकि हर स्टॉप पर समय से पहुँच सके!"
+          : "Why did the bus bring a calendar? It wanted to make every stop on time.",
+        uiAction: { type: "NONE" },
+        needsConfirmation: false,
+      };
+    }
+
     // Cancel
     if (clean.includes("cancel") || clean.includes("रद्द")) {
-      if (state.activeBooking) {
-        state.activeBooking.status = "CANCELLED";
-        broadcastBookingUpdate(state.activeBooking);
-      }
+      const hadPendingTrip = state.step === "AWAITING_CONFIRM" && Boolean(state.selectedTrip);
+      state.selectedTrip = null;
       state.step = "IDLE";
       return {
         intent: "CANCEL",
         entities: {},
         spokenReply:
-          profile.language === "hi"
-            ? "आपकी बस बुकिंग रद्द कर दी गई है।"
-            : "Your trip has been cancelled. Let me know when you need another ride.",
+          hadPendingTrip
+            ? profile.language === "hi" ? "ठीक है, बुकिंग नहीं की गई।" : "Okay, no booking was made."
+            : profile.language === "hi"
+              ? "कोई पुष्टि की प्रतीक्षा कर रही बुकिंग नहीं है। मौजूदा टिकट नहीं बदला है; उसे रद्द करने के लिए टिकट के नियंत्रण इस्तेमाल करें।"
+              : "There is no unconfirmed trip. I have not changed an existing ticket; use the ticket controls to cancel one.",
+        uiAction: { type: "NONE" },
+        needsConfirmation: false,
+      };
+    }
+
+    if (state.step === "AWAITING_CONFIRM" && /^(?:no|nope|nah|nahi|nahin|नहीं|नही)(?:[\s,.!?]|$)|\b(?:don't book|do not book|not now|stop)\b/iu.test(clean)) {
+      state.selectedTrip = null;
+      state.step = "IDLE";
+      return {
+        intent: "CANCEL",
+        entities: {},
+        spokenReply: profile.language === "hi" ? "ठीक है, बुकिंग नहीं की गई।" : "Okay, I did not book that trip.",
         uiAction: { type: "NONE" },
         needsConfirmation: false,
       };
@@ -457,6 +742,9 @@ export const apiClient = {
         needsConfirmation: false,
       };
     }
+
+    const routeInfo = getMockRouteInfo(clean, profile, state);
+    if (routeInfo) return routeInfo;
 
     // Take next
     if (clean.includes("next") || clean.includes("अगली")) {
@@ -481,11 +769,7 @@ export const apiClient = {
     // Confirm booking
     if (
       state.step === "AWAITING_CONFIRM" &&
-      (clean.includes("confirm") ||
-        clean.includes("yes") ||
-        clean.includes("book") ||
-        clean.includes("हाँ") ||
-        clean.includes("पक्का"))
+      /^(?:yes|yeah|yep|sure|okay|ok|confirm(?: it| booking)?|book (?:it|this|that)|please book (?:it|this|that)|haan|ha|हाँ|हां|पक्का)(?:[\s,.!?]|$)/iu.test(clean)
     ) {
       if (!state.selectedTrip) {
         return {
@@ -531,17 +815,7 @@ export const apiClient = {
     }
 
     // Resolve both stops from the caller's phrase instead of treating the origin as a destination.
-    const mentionedStops = MOCK_STOPS
-      .map((stop) => {
-        const aliases = [stop.name, ...(MOCK_STOP_ALIASES[stop.name] || [])];
-        const position = aliases.reduce((first, alias) => {
-          const index = clean.indexOf(alias.toLowerCase());
-          return index >= 0 && (first < 0 || index < first) ? index : first;
-        }, -1);
-        return { name: stop.name, position };
-      })
-      .filter((stop) => stop.position >= 0)
-      .sort((a, b) => a.position - b.position);
+    const mentionedStops = getMentionedMockStops(clean);
     const routePairs = MOCK_ROUTE_OPTIONS;
     if (mentionedStops.length >= 2) {
       state.from = mentionedStops[0].name;
@@ -557,6 +831,9 @@ export const apiClient = {
       } else {
         state.to = mentioned;
       }
+    }
+    if (mentionedStops.length) {
+      state.routeContext = { from: state.from, to: state.to };
     }
 
     // Check if time is mentioned

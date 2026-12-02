@@ -139,27 +139,44 @@ export const HelpPage: React.FC = () => {
 
       {/* Voice Assistant Cheat Sheet */}
       <section className="card p-6 bg-surface space-y-4" aria-labelledby="voice-commands-heading">
-        <h2 id="voice-commands-heading" className="text-xl font-bold text-ink">
-          Voice Assistant Phrases
-        </h2>
+        <div className="space-y-1">
+          <h2 id="voice-commands-heading" className="text-xl font-bold text-ink">
+            Voice Assistant Phrases
+          </h2>
+          <p className="text-sm text-muted">
+            Ask one question or combine route, stop, time, and accessibility questions in one sentence. Say “help” for examples.
+          </p>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
-            <span className="font-bold text-cobalt">Booking</span>
-            <p className="text-xs text-muted">“Find a bus from Esplanade to Salt Lake Sector V at 9am”</p>
+            <span className="font-bold text-cobalt">Route and stops</span>
+            <p className="text-xs text-muted">“What stops are listed on S12 from Esplanade to Salt Lake Sector V?”</p>
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
-            <span className="font-bold text-cobalt">Tracking</span>
-            <p className="text-xs text-muted">“Where is my bus?”</p>
+            <span className="font-bold text-cobalt">Times and next bus</span>
+            <p className="text-xs text-muted">“Tell me the S12 timings and the next bus.”</p>
+            <p className="text-xs text-muted">“Which are all the bus timings?”</p>
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
-            <span className="font-bold text-cobalt">Crowd / Delay</span>
-            <p className="text-xs text-muted">“Take the next accessible bus”</p>
+            <span className="font-bold text-cobalt">Accessibility</span>
+            <p className="text-xs text-muted">“Which A4 departures have a ramp and a free wheelchair space?”</p>
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
-            <span className="font-bold text-cobalt">Emergency</span>
-            <p className="text-xs text-muted">“Emergency SOS”</p>
+            <span className="font-bold text-cobalt">Plan and book</span>
+            <p className="text-xs text-muted">“Find a bus from Esplanade to Salt Lake Sector V at 9am.”</p>
+          </div>
+          <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
+            <span className="font-bold text-cobalt">Trip status</span>
+            <p className="text-xs text-muted">“Where is my bus?” or “Take the next accessible bus.”</p>
+          </div>
+          <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
+            <span className="font-bold text-cobalt">Help and SOS</span>
+            <p className="text-xs text-muted">“What can I ask?” or “Emergency SOS.”</p>
           </div>
         </div>
+        <p className="text-xs text-muted">
+          Route times and accessibility are sample data. Intermediate stop sequences, live arrivals, transfers, and operator-verified details are not available in this demo.
+        </p>
       </section>
 
       {/* Large-Text FAQ */}

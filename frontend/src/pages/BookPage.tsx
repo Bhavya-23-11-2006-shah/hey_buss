@@ -40,9 +40,24 @@ export const BookPage: React.FC = () => {
 
   // 3-step stepper: 1 (Where) -> 2 (Pick a bus) -> 3 (Confirm)
   const initialVoice = location.state?.voiceResponse;
-  const initialDestination = location.state?.destination || initialVoice?.entities?.to;
-  const initialOrigin = initialVoice?.entities?.from || (initialDestination === 'Airport Gate 3' ? 'Howrah Station' : 'Esplanade');
-  const [initialService] = useState(() => getNextDemoDeparture(MOCK_TRIPS, new Date(), profile.needs.includes('wheelchair')));
+  const requestedOrigin = initialVoice?.entities?.from;
+  const requestedDestination = location.state?.destination || initialVoice?.entities?.to;
+  const defaultRoute = MOCK_ROUTE_OPTIONS.find((route) =>
+    (!requestedOrigin || route.from === requestedOrigin) &&
+    (!requestedDestination || route.to === requestedDestination)
+  ) || MOCK_ROUTE_OPTIONS[0];
+  const initialOrigin = requestedOrigin || defaultRoute.from;
+  const initialDestination = requestedDestination || defaultRoute.to;
+  const initialRouteTrips = MOCK_TRIPS.filter((trip) =>
+    trip.from === initialOrigin && trip.to === initialDestination
+  );
+  const [initialService] = useState(() => getNextDemoDeparture(
+    initialRouteTrips.length ? initialRouteTrips : MOCK_TRIPS.filter((trip) =>
+      trip.from === defaultRoute.from && trip.to === defaultRoute.to
+    ),
+    new Date(),
+    profile.needs.includes('wheelchair')
+  ));
   const [step, setStep] = useState<1 | 2 | 3>(initialVoice?.uiAction?.trips ? 2 : 1);
 
   // Form states for the Kolkata sample stops
@@ -70,6 +85,13 @@ export const BookPage: React.FC = () => {
     };
     return toMinutes(departure) - toMinutes(time);
   };
+  const listedDepartures = tripsResult
+    ? [...new Map(
+      (tripsResult.available ?? tripsResult.trips ?? [tripsResult.exact, tripsResult.earlier, tripsResult.later]
+        .filter((trip): trip is Trip => trip !== null))
+        .map((trip) => [trip.id, trip])
+    ).values()]
+    : [];
 
   // Step 1: Search trips
   const handleSearch = async (e?: React.FormEvent) => {
@@ -302,56 +324,33 @@ export const BookPage: React.FC = () => {
             </Button>
           </div>
 
-          {/* Exact Match */}
-          {tripsResult.exact ? (
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                Best Accessible Match
-              </span>
-              <TripCard
-                trip={tripsResult.exact}
-                isExact={true}
-                label="Exact Match"
-                reason={tripsResult.reason}
-                onSelect={handleSelectTrip}
-                showWheelchairProminent={profile.needs.includes('wheelchair')}
-              />
-            </div>
-          ) : (
-            <div className="p-4 bg-surface border border-neutral-300 rounded-card text-sm text-ink font-medium">
-              No exact match at {time}. Here are the closest accessible low-floor buses:
-            </div>
-          )}
-
-          {/* Closest to Your Time: Earlier / Later */}
-          {(tripsResult.earlier || tripsResult.later) && (
-            <div className="space-y-3 pt-2">
+          <p role="status" className="rounded border border-neutral-300 bg-surface p-3 text-sm text-ink">
+            {tripsResult.reason} These are sample timetable entries, not live operator availability.
+          </p>
+          {listedDepartures.length ? (
+            <section aria-label="Available departures for this route and date" className="space-y-3">
               <h3 className="text-sm font-bold uppercase tracking-wider text-muted">
-                Alternative Times
+                All eligible departures for this date
               </h3>
-
-              {tripsResult.earlier && (
-                <TripCard
-                  trip={tripsResult.earlier}
-                  label="Earlier"
-                  diffMinutes={timeDifference(tripsResult.earlier.departs)}
-                  reason="Earlier departure available in the sample schedule"
-                  onSelect={handleSelectTrip}
-                  showWheelchairProminent={profile.needs.includes('wheelchair')}
-                />
-              )}
-
-              {tripsResult.later && (
-                <TripCard
-                  trip={tripsResult.later}
-                  label="Later"
-                  diffMinutes={timeDifference(tripsResult.later.departs)}
-                  reason="Later departure available in the sample schedule"
-                  onSelect={handleSelectTrip}
-                  showWheelchairProminent={profile.needs.includes('wheelchair')}
-                />
-              )}
-            </div>
+              {listedDepartures.map((trip) => {
+                const isRequestedTime = trip.id === tripsResult.exact?.id;
+                return (
+                  <TripCard
+                    key={trip.id}
+                    trip={trip}
+                    isExact={isRequestedTime}
+                    label={isRequestedTime ? 'Requested time' : 'Sample departure'}
+                    diffMinutes={timeDifference(trip.departs)}
+                    onSelect={handleSelectTrip}
+                    showWheelchairProminent={profile.needs.includes('wheelchair')}
+                  />
+                );
+              })}
+            </section>
+          ) : (
+            <p className="rounded border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-950">
+              No eligible departures are listed for this route and date. Choose another date or time, or check directly with the operator before travelling.
+            </p>
           )}
         </div>
       )}

@@ -65,6 +65,7 @@ export type VoiceIntent =
   | "CANCEL"
   | "TRACK_BUS"
   | "TAKE_NEXT"
+  | "ROUTE_INFO"
   | "SOS"
   | "HELP"
   | "UNKNOWN";
@@ -82,6 +83,7 @@ export interface TripsSearchResult {
   earlier: Trip | null;
   later: Trip | null;
   trips?: Trip[];
+  available?: Trip[];
   reason: string;
 }
 

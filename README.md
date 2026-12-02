@@ -88,6 +88,19 @@ It is designed around a simple promise:
 
 ---
 
+## Ask the voice assistant
+
+With **Talk** active, ask one question or combine several questions in one sentence:
+
+- “What stops are listed on S12, what are its timings, and which departures have a ramp?”
+- “When is the next accessible A4 bus from Howrah Station to Airport Gate 3?”
+- “Find a bus from Esplanade to Salt Lake Sector V at 9am.”
+- “Where is my bus?” or “What can I ask?”
+
+The assistant can answer using the demo's route endpoints, departure list, and sample ramp/bay values. The demo does **not** contain ordered intermediate stops, verified stop facilities, live arrivals, transfers, or operator-approved fares, so it will say when those details are unavailable rather than inventing them. All route and accessibility values are examples, not live service information.
+
+---
+
 ## How it works
 
 ```mermaid

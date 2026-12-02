@@ -107,7 +107,7 @@ test('Hindi SOS phrase is recognized and answered in Devanagari', async () => {
   const hindiProfile: Profile = { ...profile, language: 'hi' }
   const response = await handleIntent('आपातकालीन मदद भेजें', `voice-hindi-sos-${Date.now()}`, hindiProfile)
   assert.equal(response.uiAction.type, 'SOS')
-  assert.match(response.spokenReply, /सहायता अनुरोध/)
+  assert.match(response.spokenReply, /पुष्टि|डेमो अलर्ट/)
   assert.doesNotMatch(response.spokenReply, /\b(?:Main|madad|bhej)\b/i)
 })
 
@@ -116,6 +116,247 @@ test('a general Hindi request for help does not trigger SOS', async () => {
   const response = await handleIntent('मुझे मदद चाहिए', `voice-hindi-help-${Date.now()}`, hindiProfile)
   assert.equal(response.intent, 'HELP')
   assert.notEqual(response.uiAction.type, 'SOS')
+})
+
+test('asking for help finding a bus does not open SOS', async () => {
+  const response = await handleIntent('Help me find a bus from Esplanade to Salt Lake', `voice-help-bus-${Date.now()}`, profile)
+
+  assert.notEqual(response.uiAction.type, 'SOS')
+})
+
+test('voice answers combined route, stop, schedule, and wheelchair questions without booking', async () => {
+  const response = await handleIntent(
+    'What are all stops on route S12, what are its timings, is there a wheelchair ramp, and what is the next bus?',
+    `voice-route-info-${Date.now()}`,
+    profile
+  )
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.equal(response.uiAction.type, 'NONE')
+  assert.equal(response.needsConfirmation, false)
+  assert.match(response.spokenReply, /Esplanade.*Salt Lake Sector V/)
+  assert.match(response.spokenReply, /Intermediate stops are not configured/)
+  assert.match(response.spokenReply, /07:30.*15:30/)
+  assert.match(response.spokenReply, /7 of 7 listed departures show a ramp and free bay/)
+  assert.match(response.spokenReply, /The next listed sample departure|tomorrow at/)
+  assert.match(response.spokenReply, /sample data, not live service/)
+})
+
+test('a general timing question reads the sample departures grouped by route', async () => {
+  const response = await handleIntent('Which are all the bus timings?', `voice-all-times-${Date.now()}`, profile)
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.equal(response.uiAction.type, 'NONE')
+  assert.match(response.spokenReply, /S12 \(Esplanade to Salt Lake Sector V\): 07:30, 08:30, 08:48, 09:00, 09:18, 10:00, 15:30/)
+  assert.match(response.spokenReply, /A4 \(Howrah Station to Airport Gate 3\): 07:50, 09:35, 10:10, 12:15, 16:30/)
+  assert.match(response.spokenReply, /demo timetable, not live service/i)
+})
+
+test('a general Hindi timing question reads sample departures in Hindi', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi' }
+  const response = await handleIntent('सभी बसों का समय बताइए', `voice-all-times-hi-${Date.now()}`, hindiProfile)
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.match(response.spokenReply, /सभी नमूना मार्गों के सूचीबद्ध प्रस्थान समय/)
+  assert.match(response.spokenReply, /एस्प्लेनेड से साल्ट लेक सेक्टर पाँच/)
+  assert.match(response.spokenReply, /डेमो समय-सारणी है, लाइव सेवा नहीं/)
+})
+
+test('voice keeps route context for follow-ups, switches routes, and expands explicit all-route questions', async () => {
+  const sessionId = `voice-route-context-${Date.now()}`
+  const first = await handleIntent('Tell me the timings for route S12', sessionId, profile)
+  assert.match(first.spokenReply, /07:30.*15:30/)
+
+  const tomorrow = await handleIntent('What about tomorrow?', sessionId, profile)
+  assert.equal(tomorrow.entities.from, 'Esplanade')
+  assert.equal(tomorrow.entities.to, 'Salt Lake Sector V')
+  assert.match(tomorrow.spokenReply, /Listed departure times: 07:30.*15:30/)
+  assert.match(tomorrow.spokenReply, /repeats daily/)
+
+  const accessibility = await handleIntent('Does it have ramp access?', sessionId, profile)
+  assert.equal(accessibility.entities.from, 'Esplanade')
+  assert.match(accessibility.spokenReply, /ramp and free bay/)
+
+  await handleIntent('What about route A4?', sessionId, profile)
+  const switchedRoute = await handleIntent('And the timings?', sessionId, profile)
+  assert.equal(switchedRoute.entities.from, 'Howrah Station')
+  assert.equal(switchedRoute.entities.to, 'Airport Gate 3')
+  assert.match(switchedRoute.spokenReply, /Listed departure times: 07:50.*16:30/)
+  assert.doesNotMatch(switchedRoute.spokenReply, /07:30.*15:30/)
+
+  const allRoutes = await handleIntent('What are all routes and timings?', sessionId, profile)
+  assert.match(allRoutes.spokenReply, /S12 \(Esplanade to Salt Lake Sector V\)/)
+  assert.match(allRoutes.spokenReply, /A4 \(Howrah Station to Airport Gate 3\)/)
+})
+
+test('Hindi route context handles tomorrow follow-ups', async () => {
+  const sessionId = `voice-route-context-hi-${Date.now()}`
+  const hindiProfile: Profile = { ...profile, language: 'hi' }
+  await handleIntent('मार्ग S12 का समय बताइए', sessionId, hindiProfile)
+
+  const response = await handleIntent('कल भी?', sessionId, hindiProfile)
+  assert.equal(response.entities.from, 'Esplanade')
+  assert.equal(response.entities.to, 'Salt Lake Sector V')
+  assert.match(response.spokenReply, /सूचीबद्ध प्रस्थान समय/)
+  assert.match(response.spokenReply, /कल के लाइव बदलाव उपलब्ध नहीं हैं/)
+})
+
+test('voice next-departure answers roll over to tomorrow after the last listed trip', async () => {
+  const now = kolkataMinutes()
+  const routeTrips = trips
+    .filter(trip => trip.route === 'S12' && trip.status !== 'FULL' && trip.status !== 'CANCELLED')
+    .filter(trip => trip.ramp && trip.baysFree > 0)
+    .sort((a, b) => minutes(a.departs) - minutes(b.departs))
+  const nextToday = routeTrips.find(trip => minutes(trip.departs) >= now)
+  const expected = nextToday || routeTrips[0]
+  const response = await handleIntent('When is the next bus for route S12?', `voice-next-info-${Date.now()}`, profile)
+
+  assert.ok(expected)
+  assert.match(response.spokenReply, new RegExp(
+    nextToday ? `today is ${expected.departs}` : `tomorrow at ${expected.departs}`
+  ))
+})
+
+test('voice jokes are short and do not start booking or SOS actions', async () => {
+  const response = await handleIntent('Tell me a bus joke', `voice-joke-${Date.now()}`, profile)
+
+  assert.equal(response.intent, 'HELP')
+  assert.match(response.spokenReply, /bus bring a calendar/i)
+  assert.equal(response.uiAction.type, 'NONE')
+  assert.equal(response.needsConfirmation, false)
+})
+
+test('canceling an unconfirmed voice trip prevents a later yes from booking it', async () => {
+  const trip = trips.find(item => item.id === 'HB-803')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  trip.baysFree = 1
+
+  try {
+    const sessionId = `voice-cancel-pending-${Date.now()}`
+    const prompt = await handleIntent('book bus from Esplanade to Salt Lake at 9 am', sessionId, profile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+
+    const cancelled = await handleIntent('cancel', sessionId, profile)
+    assert.equal(cancelled.intent, 'CANCEL')
+    assert.equal(cancelled.needsConfirmation, false)
+    assert.match(cancelled.spokenReply, /no booking was made/i)
+
+    const lateYes = await handleIntent('yes', sessionId, profile)
+    assert.notEqual(lateYes.uiAction.type, 'BOOKED')
+    assert.equal(trip.baysFree, 1)
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
+test('saying no to a voice booking prevents a later yes from booking it', async () => {
+  const trip = trips.find(item => item.id === 'HB-803')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  trip.baysFree = 1
+
+  try {
+    const sessionId = `voice-decline-pending-${Date.now()}`
+    const prompt = await handleIntent('book bus from Esplanade to Salt Lake at 9 am', sessionId, profile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+
+    const declined = await handleIntent('no', sessionId, profile)
+    assert.equal(declined.intent, 'CANCEL')
+    assert.equal(declined.needsConfirmation, false)
+
+    const lateYes = await handleIntent('yes', sessionId, profile)
+    assert.notEqual(lateYes.uiAction.type, 'BOOKED')
+    assert.equal(trip.baysFree, 1)
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
+test('an SOS interrupts an unconfirmed booking so a later yes cannot book', async () => {
+  const trip = trips.find(item => item.id === 'HB-803')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  trip.baysFree = 1
+
+  try {
+    const sessionId = `voice-sos-interrupt-${Date.now()}`
+    const prompt = await handleIntent('book bus from Esplanade to Salt Lake at 9 am', sessionId, profile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+
+    const sos = await handleIntent('emergency SOS', sessionId, profile)
+    assert.equal(sos.uiAction.type, 'SOS')
+
+    const laterYes = await handleIntent('yes', sessionId, profile)
+    assert.notEqual(laterYes.uiAction.type, 'BOOKED')
+    assert.equal(trip.baysFree, 1)
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
+test('Hindi route questions return known endpoint stops and sample accessibility data', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi' }
+  const response = await handleIntent(
+    'S12 के सभी स्टॉप और समय बताएं, क्या व्हीलचेयर रैंप है?',
+    `voice-hindi-route-info-${Date.now()}`,
+    hindiProfile
+  )
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.equal(response.entities.from, 'Esplanade')
+  assert.equal(response.entities.to, 'Salt Lake Sector V')
+  assert.match(response.spokenReply, /बीच के स्टॉप की सूची उपलब्ध नहीं है/)
+  assert.match(response.spokenReply, /07:30.*15:30/)
+  assert.match(response.spokenReply, /डेमो डेटा है, लाइव सेवा नहीं/)
+})
+
+test('route information does not invent a direct route for an unserved stop pair', async () => {
+  const response = await handleIntent(
+    'What route goes from Park Street to Salt Lake Sector V?',
+    `voice-no-direct-route-${Date.now()}`,
+    profile
+  )
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.match(response.spokenReply, /no direct route/i)
+  assert.equal(response.uiAction.type, 'NONE')
+})
+
+test('a stop shared by multiple routes prompts for a route instead of mixing timetables', async () => {
+  const response = await handleIntent(
+    'What are the departures from Airport Gate 3?',
+    `voice-ambiguous-stop-${Date.now()}`,
+    profile
+  )
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.match(response.spokenReply, /A4/)
+  assert.match(response.spokenReply, /D4/)
+  assert.match(response.spokenReply, /Name the route or both your starting stop and destination/)
+  assert.doesNotMatch(response.spokenReply, /Listed departure times/)
+})
+
+test('a general next-accessible-bus command is not treated as a route question', async () => {
+  const response = await handleIntent('Take the next accessible bus', `voice-next-accessible-${Date.now()}`, profile)
+
+  assert.equal(response.intent, 'TAKE_NEXT')
+  assert.notEqual(response.intent, 'ROUTE_INFO')
+})
+
+test('voice states when demo fare and duration data are unavailable', async () => {
+  const response = await handleIntent(
+    'How much is the fare and how long is the S12 trip?',
+    `voice-missing-route-metrics-${Date.now()}`,
+    profile
+  )
+
+  assert.equal(response.intent, 'ROUTE_INFO')
+  assert.match(response.spokenReply, /does not contain real fare amounts/)
+  assert.match(response.spokenReply, /does not include trip durations/)
 })
 
 test('voice reads the free disability fare before confirmation and records zero', async () => {

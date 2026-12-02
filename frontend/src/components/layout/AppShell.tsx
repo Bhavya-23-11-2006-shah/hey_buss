@@ -164,8 +164,11 @@ export const AppShell: React.FC = () => {
         voiceSessionActiveRef.current = false;
         recognitionRef.current?.stop();
         setVoiceStatus('done');
-        setDestinationBoardText('Open SOS confirmation. This demo does not contact emergency services.');
-        speakText('I opened the SOS confirmation. Please confirm on screen to send a demo alert. If you are in immediate danger, call 112.', profile.language);
+        const sosMessage = profile.language === 'hi'
+          ? 'SOS की पुष्टि खुल गई है। डेमो अलर्ट भेजने के लिए स्क्रीन पर पुष्टि करें। यह आपातकालीन सेवाओं से संपर्क नहीं करता। तत्काल खतरे में 112 पर कॉल करें।'
+          : 'SOS confirmation is open. Confirm on screen to send a demo alert; this does not contact emergency services. If you are in immediate danger, call 112.';
+        setDestinationBoardText(sosMessage);
+        speakText(sosMessage, profile.language);
         window.dispatchEvent(new Event('hey-buss:request-sos'));
       } else {
         speakText(response.spokenReply, profile.language, resumeListening);

@@ -61,6 +61,8 @@ export const HomePage: React.FC = () => {
     '“Take the next one”',
     '“Emergency SOS”',
   ];
+  const sampleDepartureTimes = MOCK_TRIPS.map((trip) => trip.departs).sort();
+  const sampleServiceHours = `${sampleDepartureTimes[0]}–${sampleDepartureTimes[sampleDepartureTimes.length - 1]}`;
 
   const handleTalk = () => {
     window.dispatchEvent(new Event(isListening ? 'hey-buss:stop-voice' : 'hey-buss:start-voice'));
@@ -191,10 +193,10 @@ export const HomePage: React.FC = () => {
             <div className="flex items-baseline justify-between">
               <div>
                 <div className="text-lg font-bold text-ink">{nextService.from} → {nextService.to}</div>
-                <div className="text-xs text-muted">Sample service hours 08:30–10:10 (24-hour time)</div>
+                <div className="text-xs text-muted">Sample service hours across listed routes: {sampleServiceHours} (24-hour time)</div>
               </div>
               <div className="text-right">
-                <span className="text-xl font-mono font-bold text-ink tabular">{nextService.isTomorrow ? 'No more buses today' : 'Next today'}: {nextService.departs}</span>
+                <span className="text-xl font-mono font-bold text-ink tabular">{nextService.isTomorrow ? 'First bus tomorrow' : 'Next today'}: {nextService.departs}</span>
                 <span className="block text-xs font-bold text-ink">{formatTravelDate(nextService.date)} · Route {nextService.route} · sample timetable</span>
               </div>
             </div>

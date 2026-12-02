@@ -147,7 +147,8 @@ export function findAlternatives(time: string, needs: Profile['needs'], from?: s
     .filter(t => t.status !== 'FULL' && t.status !== 'CANCELLED')
     .filter(t => isAccessible(t, needs))
     .sort((a, b) => minutes(a.departs) - minutes(b.departs))
-  const sorted = allAvailable.filter(t => !isToday || minutes(t.departs) >= kolkataMinutes())
+  const available = allAvailable.filter(t => !isToday || minutes(t.departs) >= kolkataMinutes())
+  const sorted = available
   const exact = allAvailable.find(t => t.departs === time && (!isToday || minutes(t.departs) >= kolkataMinutes())) || null
   const nearby = sorted.filter(t => Math.abs(minutes(t.departs) - target) <= 180)
   const earlier = nearby.filter(t => minutes(t.departs) < target).at(-1) || null
@@ -155,19 +156,19 @@ export function findAlternatives(time: string, needs: Profile['needs'], from?: s
   const firstService = allAvailable[0]
   const lastService = allAvailable.at(-1)
   const noNearbyService = !exact && !earlier && !later
-  let reason = 'Here are the closest accessible buses.'
+  let reason = allAvailable.length ? 'Here are the closest accessible buses.' : 'No listed departures meet the selected accessibility needs.'
   if (isToday && requestedTrip && target < kolkataMinutes()) {
     reason = `${time} has already passed today. Choose a later departure or another date.`
-  } else if (isToday && lastService && kolkataMinutes() > minutes(lastService.departs) && !nearby.length) {
-    reason = `This sample service runs from ${firstService?.departs} to ${lastService.departs}. No more buses are listed today.`
+  } else if (isToday && allAvailable.length && !available.length) {
+    reason = `This sample service runs from ${firstService?.departs} to ${lastService?.departs}. No more buses are listed today.`
   } else if (noNearbyService && firstService && target < minutes(firstService.departs)) {
     reason = `This sample service runs from ${firstService.departs} to ${lastService?.departs}. The first bus is ${firstService.departs}; no bus is available within three hours of ${time}.`
   } else if (lastService && target > minutes(lastService.departs)) {
-    reason = `This sample service runs from ${firstService?.departs} to ${lastService.departs}. No more buses are listed today.`
+    reason = `This sample service runs from ${firstService?.departs} to ${lastService.departs}. No later departure is listed for this date.`
   } else if (requestedTrip && !exact) reason = `${time} is full or does not meet the accessibility requirements.`
   else if (exact) reason = `${time} is available.`
   if (earlier) reason += ` ${earlier.departs} has a free ramp bay.`
   else if (later) reason += ` ${later.departs} has a free ramp bay.`
-  return { exact, earlier, later, trips: nearby, reason }
+  return { exact, earlier, later, trips: nearby, available, reason }
 }
 
