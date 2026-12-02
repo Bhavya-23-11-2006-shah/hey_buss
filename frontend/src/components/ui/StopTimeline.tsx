@@ -1,5 +1,6 @@
 import React from 'react';
 import { LocationIcon, CheckIcon, WheelchairIcon } from '../Icons';
+import { Localized } from '../../utils/Localized';
 
 export interface StopItem {
   id: string;
@@ -18,6 +19,7 @@ interface StopTimelineProps {
 
 export const StopTimeline: React.FC<StopTimelineProps> = ({ stops, className = '' }) => {
   return (
+    <Localized>
     <div className={`space-y-0 relative ${className}`} aria-label="Route stop timeline">
       {stops.map((stop, index) => {
         const isLast = index === stops.length - 1;
@@ -96,5 +98,6 @@ export const StopTimeline: React.FC<StopTimelineProps> = ({ stops, className = '
         );
       })}
     </div>
+    </Localized>
   );
 };

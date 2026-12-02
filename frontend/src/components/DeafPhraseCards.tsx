@@ -2,6 +2,7 @@ import React from 'react';
 import { useStore } from '../store/useStore';
 import { speakText, vibrateDevice } from '../utils/speech';
 import { VolumeIcon } from './Icons';
+import { Localized } from '../utils/Localized';
 
 const QUICK_PHRASES = [
   'Please lower the wheelchair ramp.',
@@ -25,6 +26,7 @@ export const DeafPhraseCards: React.FC = () => {
   };
 
   return (
+    <Localized>
     <section
       aria-label="Communication phrases"
       className="card p-5 bg-white space-y-3"
@@ -58,5 +60,6 @@ export const DeafPhraseCards: React.FC = () => {
         ))}
       </div>
     </section>
+    </Localized>
   );
 };

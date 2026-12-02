@@ -1,6 +1,7 @@
 import React from 'react';
 import type { TripStatus } from '../../types';
 import { CheckIcon, AlertIcon, ClockIcon, RampIcon } from '../Icons';
+import { Localized } from '../../utils/Localized';
 
 interface StatusPillProps {
   status: TripStatus | 'RAMP' | 'CONFIRMED' | 'COMPLETED' | 'AT_STOP' | 'BUS_HERE' | 'ASSISTING' | 'REASSIGNED' | 'CANCELLED';
@@ -27,9 +28,11 @@ export const StatusPill: React.FC<StatusPillProps> = ({ status, delayMin, classN
   const { Icon } = cfg;
   const label = status === 'DELAYED' && delayMin ? `Delayed ${delayMin} min` : cfg.label;
   return (
+    <Localized>
     <span className={`status-pill ${cfg.cls} ${className}`} aria-label={label}>
       <Icon size={12} />
       <span>{label}</span>
     </span>
+    </Localized>
   );
 };

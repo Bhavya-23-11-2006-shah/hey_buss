@@ -3,6 +3,7 @@ import type { Trip } from '../types';
 import { RouteBadge } from './ui/RouteBadge';
 import { StatusPill } from './ui/StatusPill';
 import { ClockIcon, RampIcon, WheelchairIcon, CheckIcon } from './Icons';
+import { Localized } from '../utils/Localized';
 
 interface TripCardProps {
   trip: Trip;
@@ -28,6 +29,7 @@ export const TripCard: React.FC<TripCardProps> = ({
   const isCancelled = trip.status === 'CANCELLED';
 
   return (
+    <Localized>
     <article
       className={`card p-5 transition-all ${
         isExact ? 'border-cobalt ring-2 ring-cobalt/20 shadow-md' : 'hover:border-neutral-400'
@@ -119,5 +121,6 @@ export const TripCard: React.FC<TripCardProps> = ({
         <span>{isExact ? 'Select This Bus (Best Match)' : `Choose ${trip.departs} Bus`}</span>
       </button>
     </article>
+    </Localized>
   );
 };

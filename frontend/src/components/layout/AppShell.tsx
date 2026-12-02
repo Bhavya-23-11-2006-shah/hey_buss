@@ -22,6 +22,8 @@ import {
   isSpeechRecognitionSupported,
   createSpeechRecognizer,
 } from '../../utils/speech';
+import { Localized } from '../../utils/Localized';
+import { translateText } from '../../utils/i18n';
 
 export const AppShell: React.FC = () => {
   const location = useLocation();
@@ -39,10 +41,29 @@ export const AppShell: React.FC = () => {
   const recognitionRef = useRef<any>(null);
   const voiceSessionActiveRef = useRef(false);
   const voiceProcessingRef = useRef(false);
-  const lastTapRef = useRef(0);
+  const skipNextPageAnnouncementRef = useRef(false);
 
   // Announce page change to screen reader & TTS in Blind mode
   useEffect(() => {
+    document.documentElement.lang = profile.language;
+    const titles: Record<string, string> = {
+      '/': 'A bus that is ready for you.',
+      '/app': 'Home',
+      '/app/book': 'Book',
+      '/app/track': 'Track',
+      '/app/tickets': 'Tickets',
+      '/app/help': 'Help',
+      '/app/profile': 'Profile',
+      '/app/settings': 'Settings',
+    };
+    document.title = `${translateText(titles[location.pathname] || 'Hey Buss', profile.language)} | Hey Buss`;
+  }, [location.pathname, profile.language]);
+
+  useEffect(() => {
+    if (skipNextPageAnnouncementRef.current) {
+      skipNextPageAnnouncementRef.current = false;
+      return;
+    }
     if (profile.needs.includes('blind')) {
       const pageNames: Record<string, string> = {
         '/': 'Landing screen. A bus that is ready for you.',
@@ -116,8 +137,11 @@ export const AppShell: React.FC = () => {
         recognitionRef.current?.stop();
         setVoiceStatus('done');
         speakText(response.spokenReply, profile.language);
+        if (location.pathname !== '/app/book') skipNextPageAnnouncementRef.current = true;
         navigate('/app/book', { state: { voiceResponse: response } });
       } else if (response.uiAction.type === 'ASK_CONFIRM' && response.uiAction.trips) {
+        if (location.pathname !== '/app/book') skipNextPageAnnouncementRef.current = true;
+        navigate('/app/book', { state: { voiceResponse: response } });
         speakText(response.spokenReply, profile.language, resumeListening);
       } else if (response.uiAction.type === 'BOOKED' && response.uiAction.booking) {
         voiceSessionActiveRef.current = false;
@@ -126,13 +150,16 @@ export const AppShell: React.FC = () => {
         speakText(response.spokenReply, profile.language);
         setActiveBooking(response.uiAction.booking);
         setBookingTimestamp(Date.now());
+        if (location.pathname !== '/app/tickets') skipNextPageAnnouncementRef.current = true;
         navigate('/app/tickets');
       } else if (response.uiAction.type === 'SHOW_TRACKING') {
         voiceSessionActiveRef.current = false;
         recognitionRef.current?.stop();
         setVoiceStatus('done');
         speakText(response.spokenReply, profile.language);
-        navigate(useStore.getState().activeBooking ? '/app/tickets' : '/app/track');
+        const path = useStore.getState().activeBooking ? '/app/tickets' : '/app/track';
+        if (location.pathname !== path) skipNextPageAnnouncementRef.current = true;
+        navigate(path);
       } else if (response.uiAction.type === 'SOS') {
         voiceSessionActiveRef.current = false;
         recognitionRef.current?.stop();
@@ -180,7 +207,9 @@ export const AppShell: React.FC = () => {
       voiceProcessingRef.current = false;
       setIsListening(false);
       setVoiceStatus('error');
-      setDestinationBoardText('Speech recognition not supported in this browser. Please use keyboard or buttons.');
+      const message = 'Speech recognition not supported in this browser. Please use keyboard or buttons.';
+      setDestinationBoardText(message);
+      speakText(message, profile.language);
       return;
     }
 
@@ -224,15 +253,17 @@ export const AppShell: React.FC = () => {
         },
         true,
         (interim) => setDestinationBoardText(`HEARING: "${interim}"`),
-        () => setVoiceStatus('listening')
+        () => {
+          setIsListening(true);
+          setVoiceStatus('listening');
+          setDestinationBoardText(profile.language === 'hi' ? 'सुन रहा हूँ। आप कहाँ जाना चाहते हैं?' : 'Listening. Where would you like to go?');
+        }
       );
 
       if (rec) {
         recognitionRef.current = rec;
+        setDestinationBoardText(profile.language === 'hi' ? 'माइक्रोफ़ोन शुरू हो रहा है। अनुमति माँगे तो अनुमति दें।' : 'Starting microphone. Allow access if your browser asks.');
         rec.start();
-        setIsListening(true);
-        const listeningMsg = profile.language === 'hi' ? 'सुन रहा हूँ...' : 'Listening...';
-        setDestinationBoardText(listeningMsg);
       }
     } catch {
       voiceSessionActiveRef.current = false;
@@ -255,24 +286,6 @@ export const AppShell: React.FC = () => {
     }
     window.speechSynthesis?.cancel();
     setIsListening(false);
-  };
-
-  const handleGlobalTouch = (event: React.TouchEvent<HTMLDivElement>) => {
-    if (!profile.needs.includes('blind')) return;
-    const target = event.target;
-    if (target instanceof Element && target.closest('button, a, input, textarea, select, [role="button"]')) {
-      lastTapRef.current = 0;
-      return;
-    }
-
-    const now = event.timeStamp;
-    const timespan = now - lastTapRef.current;
-    if (timespan < 350 && timespan > 50) {
-      vibrateDevice([120, 60, 120]);
-      if (isListening) stopVoice();
-      else startVoice();
-    }
-    lastTapRef.current = now;
   };
 
   useEffect(() => {
@@ -300,8 +313,8 @@ export const AppShell: React.FC = () => {
   ];
 
   return (
+    <Localized>
     <div
-      onTouchStart={handleGlobalTouch}
       className={`min-h-screen bg-white text-ink flex flex-col font-sans transition-colors duration-200 ${
         isScreenFlashing ? 'flash-alert' : ''
       }`}
@@ -425,5 +438,6 @@ export const AppShell: React.FC = () => {
         </div>
       </nav>
     </div>
+    </Localized>
   );
 };

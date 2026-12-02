@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ALLOW_DEMO_FALLBACK, checkBackendHealth, IS_REAL_BACKEND } from '../api/client';
+import { Localized } from '../utils/Localized';
 
 type BackendStatusValue = 'checking' | 'connected' | 'sample' | 'unavailable' | 'degraded' | 'error' | 'mock';
 
@@ -78,6 +79,7 @@ export const BackendStatus: React.FC = () => {
       : 'Checking the configured backend health endpoint.';
 
   return (
+    <Localized>
     <div className="flex justify-center border-t border-neutral-200 px-2 pb-2 pt-1">
       <span
         role="status"
@@ -89,5 +91,6 @@ export const BackendStatus: React.FC = () => {
         {label}
       </span>
     </div>
+    </Localized>
   );
 };

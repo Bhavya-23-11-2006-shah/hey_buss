@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/useStore';
 import type { Need } from '../types';
+import { Localized } from '../utils/Localized';
 
 const NEED_OPTIONS: Array<{ id: Need; label: string; help: string }> = [
   { id: 'blind', label: 'Blind or low vision', help: 'Screen reader support and voice controls.' },
@@ -43,6 +44,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
+    <Localized>
     <div className="max-w-3xl mx-auto space-y-6 pb-16">
       <header className="space-y-2">
         <h1 className="text-2xl font-black text-ink">Passenger Profile</h1>
@@ -113,5 +115,6 @@ export const ProfilePage: React.FC = () => {
         )}
       </section>
     </div>
+    </Localized>
   );
 };

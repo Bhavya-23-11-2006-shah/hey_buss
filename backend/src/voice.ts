@@ -41,20 +41,68 @@ const stopAliases: Array<{ name: string; aliases: string[] }> = [
   { name: 'Tollygunge', aliases: ['Tollygunge', 'Tollygunj'] },
   { name: 'Airport Gate 3', aliases: ['Airport Gate 3', 'Airport'] },
 ]
+const hindiStopNames: Array<[RegExp, string]> = [
+  [/एस्प्लेनेड/gu, 'Esplanade'],
+  [/सियालदह|सियालदा/gu, 'Sealdah'],
+  [/पार्क\s+सर्कस/gu, 'Park Circus'],
+  [/साल्ट\s+लेक(?:\s+सेक्टर\s+(?:वी|5))?/gu, 'Salt Lake Sector V'],
+  [/हावड़ा(?:\s+स्टेशन)?/gu, 'Howrah Station'],
+  [/कॉलेज\s+स्ट्रीट/gu, 'College Street'],
+  [/टॉलीगंज|टॉलीगंज़/gu, 'Tollygunge'],
+  [/एयरपोर्ट(?:\s+गेट\s+3)?/gu, 'Airport Gate 3'],
+]
+
+const hindiNumberWords: Array<[string, string]> = [
+  ['ग्यारह', '11'],
+  ['बारह', '12'],
+  ['दस', '10'],
+  ['नौ', '9'],
+  ['आठ', '8'],
+  ['सात', '7'],
+  ['छह', '6'],
+  ['पाँच', '5'],
+  ['चार', '4'],
+  ['तीन', '3'],
+  ['दो', '2'],
+  ['एक', '1'],
+]
+
+function normalizeHindiVoiceText(text: string): string {
+  let normalized = text
+    .replace(/[०-९]/g, digit => String('०१२३४५६७८९'.indexOf(digit)))
+  for (const [pattern, stop] of hindiStopNames) normalized = normalized.replace(pattern, stop)
+  for (const [word, digit] of hindiNumberWords) {
+    normalized = normalized.replace(new RegExp(`(^|\\s)${word}(?=\\s*(?:बजे|am|pm|$))`, 'giu'), `$1${digit}`)
+  }
+  return normalized
+}
 
 export function stripWake(text: string): string {
   return text.trim().replace(/^(hey\s+(bus|buss|boss)|a\s+bus)\b[\s,.!]* /i, '').trim()
 }
 
 function cleanWake(text: string): string {
-  return text.trim().replace(/^(hey\s+(bus|buss|boss)|a\s+bus)\b[\s,.:!]*\s*/i, '').trim()
+  return text.trim().replace(/^(hey\s+(bus|buss|boss)|a\s+bus|हे\s+बस)[\s,.:!]*\s*/iu, '').trim()
+}
+
+function isEmergencyRequest(text: string): boolean {
+  return /\b(emergency|sos|bachao)\b|आपातकाल|बचाओ|मदद\s+(?:भेजें|भेजो|बुलाएँ|बुलाओ)/iu.test(text)
 }
 
 function extractTime(text: string): string | undefined {
-  const clock = text.match(/\b(2[0-3]|[01]?\d):([0-5]\d)\b/)
-  const meridiem = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i)
-  const atTime = text.match(/\b(?:at|around|by)\s+(2[0-3]|[01]?\d)(?::([0-5]\d))?\b/i)
-  const spokenTime = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(?:baje|o'clock)\b/i)
+  const normalized = normalizeHindiVoiceText(text)
+  const hindiTime = normalized.match(/(सुबह|प्रातः|दोपहर|शाम|रात)?\s*(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*बजे/u)
+  if (hindiTime) {
+    let hour = Number(hindiTime[2])
+    const minute = Number(hindiTime[3] || 0)
+    if (['दोपहर', 'शाम', 'रात'].includes(hindiTime[1]) && hour < 12) hour += 12
+    if (['सुबह', 'प्रातः'].includes(hindiTime[1]) && hour === 12) hour = 0
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  }
+  const clock = normalized.match(/\b(2[0-3]|[01]?\d):([0-5]\d)\b/)
+  const meridiem = normalized.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i)
+  const atTime = normalized.match(/\b(?:at|around|by)\s+(2[0-3]|[01]?\d)(?::([0-5]\d))?\b/i)
+  const spokenTime = normalized.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(?:baje|o'clock)\b/i)
   const match = meridiem || clock || atTime || spokenTime
   if (!match) return undefined
 
@@ -73,7 +121,8 @@ function extractSlots(text: string, previous: Slots = {}): Slots {
     result.time = time
     result.travelDate = nextServiceDateForTime(time)
   }
-  const mentioned = stopsMentioned(text)
+  const normalizedText = normalizeHindiVoiceText(text)
+  const mentioned = stopsMentioned(normalizedText)
 
   if (mentioned.length >= 2) {
     result.from = mentioned[0]
@@ -84,8 +133,8 @@ function extractSlots(text: string, previous: Slots = {}): Slots {
     const canBeDestination = trips.some(trip => trip.to === name && (!result.from || trip.from === result.from))
     if (!result.from && result.to) result.from = name
     else if (result.from && !result.to) result.to = name
-    else if (/\bfrom\b|\bse\b/i.test(text) && canBeOrigin) result.from = name
-    else if (/\bto\b|\btak\b/i.test(text) && canBeDestination) result.to = name
+    else if (/\bfrom\b|\bse\b|से/u.test(normalizedText) && canBeOrigin) result.from = name
+    else if (/\bto\b|\btak\b|तक|को/u.test(normalizedText) && canBeDestination) result.to = name
     else if (!result.to && canBeDestination) result.to = name
     else if (!result.from && canBeOrigin) result.from = name
   }
@@ -94,20 +143,19 @@ function extractSlots(text: string, previous: Slots = {}): Slots {
 }
 
 function fallback(text: string, session: VoiceSession, profile: Profile, onBooking?: (booking: Booking) => void): VoiceResponse {
-  const spoken = cleanWake(text)
-  const lower = spoken.toLowerCase()
-  if (/\b(emergency|sos|bachao|madad)\b/i.test(spoken)) {
+  const spoken = normalizeHindiVoiceText(cleanWake(text))
+  if (isEmergencyRequest(spoken)) {
     return {
       intent: 'SOS', entities: {},
-      spokenReply: profile.language === 'hi' ? 'Main abhi madad ke liye SOS bhej raha hoon.' : "I am sending SOS help now.",
+      spokenReply: profile.language === 'hi' ? 'मैं अभी SOS सहायता अनुरोध भेज रहा हूँ।' : 'I am sending an SOS help request now.',
       uiAction: { type: 'SOS' }, needsConfirmation: false,
     }
   }
-  const isBookingRequest = /\b(book|reserve|ticket|booking)\b|book karo/i.test(spoken)
+  const isBookingRequest = /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/u.test(spoken)
   if (isBookingRequest && !session.bookingIntent && !session.pendingTrip) session.slots = {}
   if (isBookingRequest) session.bookingIntent = true
   session.slots = extractSlots(spoken, session.slots)
-  if (/\bnext\b/i.test(spoken) && !session.slots.time && session.slots.from && session.slots.to) {
+  if (/\bnext\b|अगली|अगला/u.test(spoken) && !session.slots.time && session.slots.from && session.slots.to) {
     const now = kolkataMinutes()
     const nextTrip = trips
       .filter(trip => trip.from === session.slots.from && trip.to === session.slots.to)
@@ -122,22 +170,22 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       session.slots.travelDate = nextServiceDateForTime(nextTrip.departs)
     }
   }
-  if (/cancel|band karo|cancel karo/i.test(spoken)) {
-    return { intent: 'CANCEL', entities: session.slots, spokenReply: profile.language === 'hi' ? 'Booking radd karne ke liye haan bolein.' : 'Please confirm if you want to cancel.', uiAction: { type: 'ASK_CONFIRM' }, needsConfirmation: true }
+  if (/cancel|band karo|cancel karo|रद्द/u.test(spoken)) {
+    return { intent: 'CANCEL', entities: session.slots, spokenReply: profile.language === 'hi' ? 'क्या आप बुकिंग रद्द करना चाहते हैं? पुष्टि के लिए हाँ कहें।' : 'Please confirm if you want to cancel.', uiAction: { type: 'ASK_CONFIRM' }, needsConfirmation: true }
   }
-  if (/where|track|kahaan|kahan/i.test(spoken)) {
-    return { intent: 'TRACK_BUS', entities: session.slots, spokenReply: profile.language === 'hi' ? 'Main bus ki live jagah dikhata hoon.' : 'I am showing live bus tracking.', uiAction: { type: 'SHOW_TRACKING' }, needsConfirmation: false }
+  if (/where|track|kahaan|kahan|कहाँ|स्थिति/u.test(spoken)) {
+    return { intent: 'TRACK_BUS', entities: session.slots, spokenReply: profile.language === 'hi' ? 'मैं बस की उपलब्ध स्थिति दिखा रहा हूँ।' : 'I am showing the available bus status.', uiAction: { type: 'SHOW_TRACKING' }, needsConfirmation: false }
   }
-  if (/confirm|haan|yes|ok/i.test(spoken) && session.pendingTrip) {
+  if (/confirm|haan|yes|ok|हाँ|हां|पक्का/u.test(spoken) && session.pendingTrip) {
     return createBooking(session.pendingTrip, spoken, session, profile, onBooking)
   }
-  if (/\b(no|nahi|nahin|cancel)\b/i.test(spoken) && session.pendingTrip) {
+  if (/\b(no|nahi|nahin|cancel)\b|नहीं|नही|रद्द/u.test(spoken) && session.pendingTrip) {
     session.pendingTrip = undefined
     session.bookingIntent = false
-    return { intent: 'CANCEL', entities: session.slots, spokenReply: profile.language === 'hi' ? 'Theek hai, booking nahi ki.' : 'Okay, I did not book that trip.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+    return { intent: 'CANCEL', entities: session.slots, spokenReply: profile.language === 'hi' ? 'ठीक है, बुकिंग नहीं की गई।' : 'Okay, I did not book that trip.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
-  if (/\b(next|baad|later)\b/i.test(spoken) && !isBookingRequest && !session.bookingIntent) {
-    return { intent: 'TAKE_NEXT', entities: { preference: 'later' }, spokenReply: profile.language === 'hi' ? 'Agli bus dekhi ja rahi hai.' : 'I am checking the next bus.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+  if (/\b(next|baad|later)\b|अगली|बाद में/u.test(spoken) && !isBookingRequest && !session.bookingIntent) {
+    return { intent: 'TAKE_NEXT', entities: { preference: 'later' }, spokenReply: profile.language === 'hi' ? 'मैं अगली बस देख रहा हूँ।' : 'I am checking the next bus.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
   const missing = firstMissing(session.slots)
   if (session.bookingIntent && missing) return askMissing(missing, session, profile)
@@ -149,7 +197,7 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
     if (!trip) {
       return {
         intent: 'SEARCH_TRIP', entities: session.slots,
-        spokenReply: profile.language === 'hi' ? 'Is samay koi upalabdh bus nahi mili.' : 'I could not find an available trip for those stops and time.',
+        spokenReply: profile.language === 'hi' ? 'इन स्टॉप और समय के लिए कोई उपलब्ध बस नहीं मिली।' : 'I could not find an available trip for those stops and time.',
         uiAction: { type: 'SHOW_TRIPS', trips: alternatives }, needsConfirmation: false,
       }
     }
@@ -159,11 +207,13 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       : ''
     return {
       intent: 'BOOK_TRIP', entities: session.slots,
-      spokenReply: `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${fareSummary} ${profile.language === 'hi' ? 'Kya main booking pakki karoon?' : 'Say yes to confirm, or no to cancel.'}`.trim(),
+      spokenReply: profile.language === 'hi'
+        ? `मार्ग ${trip.route}, ${session.slots.to} के लिए ${trip.departs} बजे। ${fareSummary} बुकिंग पक्की करने के लिए हाँ, या रद्द करने के लिए नहीं कहें।`
+        : `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${fareSummary} Say yes to confirm, or no to cancel.`.trim(),
       uiAction: { type: 'ASK_CONFIRM', trips: alternatives }, needsConfirmation: true,
     }
   }
-  if (/search|bus|buss|trip|journey|jaana|jana|jana/i.test(spoken) || mentionedStopsInText(spoken) || session.slots.from || session.slots.to) {
+  if (/search|bus|buss|trip|journey|jaana|jana|जाना|बस|खोज/u.test(spoken) || mentionedStopsInText(spoken) || session.slots.from || session.slots.to) {
     if (missing) return askMissing(missing, session, profile)
     const travelDate = session.slots.travelDate || nextServiceDateForTime(session.slots.time!)
     session.slots.travelDate = travelDate
@@ -171,13 +221,13 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
     return {
       intent: 'SEARCH_TRIP', entities: session.slots,
       spokenReply: profile.language === 'hi'
-        ? `${session.slots.from} se ${session.slots.to} ke liye bus mil gayi.`
+        ? `${session.slots.from} से ${session.slots.to} के लिए बसें मिल गई हैं।`
         : `I found buses from ${session.slots.from} to ${session.slots.to}.`,
       uiAction: { type: 'SHOW_TRIPS', trips: alt }, needsConfirmation: false,
     }
   }
-  if (/help|madad|sahayata/i.test(spoken)) {
-    return { intent: 'HELP', entities: session.slots, spokenReply: profile.language === 'hi' ? 'Main bus dhundhne, book karne ya track karne mein madad kar sakta hoon.' : 'I can help search, book, or track a bus.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+  if (/help|madad|sahayata|मदद|सहायता/u.test(spoken)) {
+    return { intent: 'HELP', entities: session.slots, spokenReply: profile.language === 'hi' ? 'मैं बस खोजने, बुक करने या उसकी स्थिति देखने में मदद कर सकता हूँ।' : 'I can help search, book, or track a bus.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
   return unknown(profile)
 }
@@ -187,7 +237,8 @@ function mentionedStopsInText(text: string): boolean {
 }
 
 function stopsMentioned(text: string): string[] {
-  const normalizedText = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+  const hindiNormalizedText = normalizeHindiVoiceText(text)
+  const normalizedText = ` ${hindiNormalizedText.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   return stopAliases
     .map(stop => ({
@@ -208,12 +259,12 @@ function firstMissing(slots: Slots): 'from' | 'to' | 'time' | null {
 
 function askMissing(missing: 'from' | 'to' | 'time', session: { introduced: boolean }, profile: Profile): VoiceResponse {
   const en = missing === 'from' ? 'Which stop are you starting from?' : missing === 'to' ? 'Where are you going?' : 'What time do you want to leave?'
-  const hi = missing === 'from' ? 'Aap kis stop se shuru karenge?' : missing === 'to' ? 'Aap kahan jaana chahenge?' : 'Aap kis samay jaana chahenge?'
+  const hi = missing === 'from' ? 'आप किस स्टॉप से यात्रा शुरू करेंगे?' : missing === 'to' ? 'आप कहाँ जाना चाहते हैं?' : 'आप किस समय निकलना चाहते हैं?'
   return { intent: 'SEARCH_TRIP', entities: {}, spokenReply: (session.introduced ? '' : "Hi, I'm Hey Buss. ") + (profile.language === 'hi' ? hi : en), uiAction: { type: 'NONE' }, needsConfirmation: false }
 }
 
 function unknown(profile: Profile): VoiceResponse {
-  return { intent: 'UNKNOWN', entities: {}, spokenReply: profile.language === 'hi' ? 'Main bus ki sahayata tak seemit hoon.' : 'I can only help with bus journeys.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+  return { intent: 'UNKNOWN', entities: {}, spokenReply: profile.language === 'hi' ? 'मैं केवल बस यात्रा में मदद कर सकता हूँ।' : 'I can only help with bus journeys.', uiAction: { type: 'NONE' }, needsConfirmation: false }
 }
 
 function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profile: Profile, onBooking?: (booking: Booking) => void): VoiceResponse {
@@ -221,13 +272,13 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
   if (travelDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ||
     (travelDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) && minutes(trip.departs) < kolkataMinutes())) {
     session.pendingTrip = undefined
-    return { intent: 'SEARCH_TRIP', entities: session.slots, spokenReply: 'That departure has already passed. Please choose a later bus or another travel date.', uiAction: { type: 'SHOW_TRIPS' }, needsConfirmation: false }
+    return { intent: 'SEARCH_TRIP', entities: session.slots, spokenReply: profile.language === 'hi' ? 'यह बस निकल चुकी है। कृपया बाद की बस या दूसरी तारीख चुनें।' : 'That departure has already passed. Please choose a later bus or another travel date.', uiAction: { type: 'SHOW_TRIPS' }, needsConfirmation: false }
   }
   if (trip.status === 'FULL' || trip.status === 'CANCELLED' || !isAccessible(trip, profile.needs)) {
-    return { intent: 'UNKNOWN', entities: session.slots, spokenReply: 'That bus is no longer available or does not meet your accessibility needs.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+    return { intent: 'UNKNOWN', entities: session.slots, spokenReply: profile.language === 'hi' ? 'यह बस अब उपलब्ध नहीं है या आपकी सुगम्यता की ज़रूरत पूरी नहीं करती।' : 'That bus is no longer available or does not meet your accessibility needs.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
   if (session.slots.from !== trip.from || session.slots.to !== trip.to) {
-    return { intent: 'UNKNOWN', entities: session.slots, spokenReply: 'That bus does not serve the stops you requested.', uiAction: { type: 'NONE' }, needsConfirmation: false }
+    return { intent: 'UNKNOWN', entities: session.slots, spokenReply: profile.language === 'hi' ? 'यह बस आपके चुने हुए स्टॉप पर नहीं जाती।' : 'That bus does not serve the stops you requested.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
   if (profile.needs.includes('wheelchair')) trip.baysFree -= 1
   const id = `B-VOICE-${Date.now().toString(36)}`
@@ -249,7 +300,10 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
   const fareSummary = profile.disabilityFareEligible === true
     ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
     : ''
-  return { intent: 'CONFIRM', entities: session.slots, spokenReply: `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}. ${fareSummary}`.trim(), uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
+  const spokenReply = profile.language === 'hi'
+    ? `बुकिंग पक्की हो गई। ${session.slots.from} से ${session.slots.to} तक, समय ${trip.departs} बजे। ${fareSummary}`.trim()
+    : `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}. ${fareSummary}`.trim()
+  return { intent: 'CONFIRM', entities: session.slots, spokenReply, uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
 }
 
 async function gemini(text: string, profile: Profile, session: any): Promise<VoiceResponse | null> {
@@ -299,11 +353,11 @@ export async function handleIntent(text: string, sessionId: string, profile: Pro
     session = { slots: {}, introduced: true }
     sessions.set(sessionId, session)
   }
-  if (/\b(emergency|sos|bachao|madad)\b/i.test(clean)) {
+  if (isEmergencyRequest(clean)) {
     return fallback(clean, session, profile, onBooking)
   }
   const deterministicRouteIntent = session.bookingIntent || Boolean(session.pendingTrip) ||
-    /\b(book|reserve|ticket|booking)\b|book karo/i.test(clean) || mentionedStopsInText(clean)
+    /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/u.test(clean) || mentionedStopsInText(clean)
   if (deterministicRouteIntent) return fallback(clean, session, profile, onBooking)
   const ai = await gemini(clean, profile, session)
   if (ai) {

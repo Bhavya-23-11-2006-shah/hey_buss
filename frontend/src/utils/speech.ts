@@ -1,4 +1,5 @@
 // SpeechSynthesis & Web Speech API Utilities for Hey Buss
+import { translateText } from './i18n';
 
 export function speakText(text: string, language: 'en' | 'hi' = 'en', onEnd?: () => void) {
   if (!('speechSynthesis' in window)) {
@@ -6,16 +7,16 @@ export function speakText(text: string, language: 'en' | 'hi' = 'en', onEnd?: ()
     return;
   }
 
-  window.speechSynthesis.cancel(); // Stop any pending utterance
+  window.speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(language === 'hi' ? translateText(text, language) : text);
   utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
-  utterance.rate = 0.95; // Slightly measured for accessibility clarity
+  utterance.rate = 0.95;
   utterance.pitch = 1.0;
 
   if (onEnd) {
     utterance.onend = onEnd;
-    utterance.onerror = () => onEnd();
+    utterance.onerror = onEnd;
   }
 
   window.speechSynthesis.speak(utterance);
@@ -31,7 +32,6 @@ export function vibrateDevice(pattern: number | number[] = [120, 60, 120]) {
   }
 }
 
-// Check speech recognition support
 export function isSpeechRecognitionSupported(): boolean {
   return typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
@@ -89,4 +89,3 @@ export function createSpeechRecognizer(
     return null;
   }
 }
-

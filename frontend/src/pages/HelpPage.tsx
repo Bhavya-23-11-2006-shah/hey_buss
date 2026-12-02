@@ -7,6 +7,7 @@ import {
   AlertIcon,
   VolumeIcon,
 } from '../components/Icons';
+import { Localized } from '../utils/Localized';
 
 export const HelpPage: React.FC = () => {
   const profile = useStore((state) => state.profile);
@@ -50,7 +51,7 @@ export const HelpPage: React.FC = () => {
       a: 'Tap "Take the next one" on your tracking screen. Hey Buss checks the next available trip in this demo; if none is available, the booking is cancelled and its wheelchair bay is released.',
     },
     {
-      q: 'How does the double-tap gesture work for Blind mode?',
+      q: 'How do I start voice assistance?',
       a: 'Use the Talk button to start the microphone. Browser microphone permission is required, and you can stop listening at any time.',
     },
     {
@@ -60,6 +61,7 @@ export const HelpPage: React.FC = () => {
   ];
 
   return (
+    <Localized>
     <div className="space-y-8 max-w-3xl mx-auto pb-16">
       {/* Page explanation */}
       <div className="bg-surface border border-neutral-300 p-3 rounded-card text-xs text-muted flex items-center justify-between">
@@ -176,5 +178,6 @@ export const HelpPage: React.FC = () => {
         </div>
       </section>
     </div>
+    </Localized>
   );
 };

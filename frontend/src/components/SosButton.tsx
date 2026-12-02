@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { apiClient } from '../api/client';
 import { useStore } from '../store/useStore';
 import { vibrateDevice, speakText } from '../utils/speech';
+import { Localized } from '../utils/Localized';
 
 interface SosButtonProps {
   floating?: boolean;
@@ -90,6 +91,7 @@ export const SosButton: React.FC<SosButtonProps> = ({ floating = true }) => {
   );
 
   return (
+    <Localized>
     <>
       {floating ? (
         <aside aria-label="Emergency SOS" className="relative mx-auto my-4 w-fit md:fixed md:bottom-6 md:right-6 md:z-40 md:mx-0 md:my-0">
@@ -133,5 +135,6 @@ export const SosButton: React.FC<SosButtonProps> = ({ floating = true }) => {
         </div>
       )}
     </>
+    </Localized>
   );
 };

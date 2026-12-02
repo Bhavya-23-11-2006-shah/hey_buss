@@ -5,6 +5,9 @@ import { setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { BusPosition, Stop } from '../types';
+import { useStore } from '../store/useStore';
+import { Localized } from '../utils/Localized';
+import { translateText } from '../utils/i18n';
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -35,6 +38,7 @@ export const TrackingMap: React.FC<TrackingMapProps> = ({
   busPosition,
   stops = [],
 }) => {
+  const language = useStore((state) => state.profile.language);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const busMarkerRef = useRef<L.Marker | null>(null);
@@ -61,9 +65,16 @@ export const TrackingMap: React.FC<TrackingMapProps> = ({
           iconAnchor: [13, 13],
         });
 
+        const popup = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = stop.name;
+        const note = document.createElement('small');
+        note.textContent = translateText(stop.note, language);
+        popup.append(name, document.createElement('br'), note);
+
         L.marker([stop.lat, stop.lng], { icon: stopIcon })
           .addTo(map)
-          .bindPopup(`<b>${stop.name}</b><br/><small>${stop.note}</small>`);
+          .bindPopup(popup);
       });
 
       if (stops.length > 1) {
@@ -82,7 +93,7 @@ export const TrackingMap: React.FC<TrackingMapProps> = ({
         busMarkerRef.current = null;
       }
     };
-  }, [stops]);
+  }, [language, stops]);
 
   // Update bus position dynamically
   useEffect(() => {
@@ -99,11 +110,13 @@ export const TrackingMap: React.FC<TrackingMapProps> = ({
   }, [busPosition]);
 
   return (
+    <Localized>
     <div
       ref={mapContainerRef}
       className="w-full h-64 sm:h-80 rounded-card overflow-hidden bg-neutral-100"
       aria-label="Live interactive bus tracking map"
     />
+    </Localized>
   );
 };
 

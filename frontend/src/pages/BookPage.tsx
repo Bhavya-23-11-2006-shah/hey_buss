@@ -14,6 +14,7 @@ import {
 import { speakText, vibrateDevice } from '../utils/speech';
 import { formatTravelDate, getKolkataToday, getNextDemoDeparture, SERVICE_END, SERVICE_START } from '../utils/schedule';
 import { getFareQuote } from '../utils/fares';
+import { Localized } from '../utils/Localized';
 
 export const BookPage: React.FC = () => {
   const navigate = useNavigate();
@@ -153,20 +154,23 @@ export const BookPage: React.FC = () => {
   };
 
   if (transitMode === 'checking') {
-    return <section role="status" className="card mx-auto max-w-2xl p-6 text-center text-ink">Checking transit service availability…</section>;
+    return <Localized><section role="status" className="card mx-auto max-w-2xl p-6 text-center text-ink">Checking transit service availability…</section></Localized>;
   }
 
   if (transitMode === 'unavailable') {
     return (
+      <Localized>
       <section className="card mx-auto max-w-2xl space-y-4 border-2 border-amber-700 p-6 text-ink" aria-labelledby="transit-unavailable-heading">
         <h1 id="transit-unavailable-heading" className="text-2xl font-black">Live bus booking is not available yet</h1>
         <p>Hey Buss is not connected to an authorized Kolkata transit schedule or booking provider. This site cannot confirm routes, bus capacity, fares, or reservations right now.</p>
         <p>No booking has been made. Please check with the bus operator directly before travelling.</p>
       </section>
+      </Localized>
     );
   }
 
   return (
+    <Localized>
     <div className="space-y-6 max-w-3xl mx-auto pb-16">
       {searchError && <p role="alert" className="rounded border border-danger bg-red-50 p-3 text-sm font-bold text-danger">{searchError}</p>}
       {/* Page explanation */}
@@ -453,5 +457,6 @@ export const BookPage: React.FC = () => {
         </div>
       )}
     </div>
+    </Localized>
   );
 };

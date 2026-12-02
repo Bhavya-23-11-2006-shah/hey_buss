@@ -1,6 +1,7 @@
 import React from 'react';
 import { useStore } from '../store/useStore';
 import { useDisplay } from '../lib/useDisplay';
+import { Localized } from '../utils/Localized';
 
 export const SettingsPage: React.FC = () => {
   const profile = useStore((state) => state.profile);
@@ -10,6 +11,7 @@ export const SettingsPage: React.FC = () => {
   const { theme, setTheme, textScale, setTextScale, reduceMotion, setReduceMotion } = useDisplay();
 
   return (
+    <Localized>
     <div className="max-w-3xl mx-auto space-y-6 pb-16">
       <header className="space-y-2">
         <h1 className="text-2xl font-black text-ink">Settings</h1>
@@ -61,5 +63,6 @@ export const SettingsPage: React.FC = () => {
         </label>
       </section>
     </div>
+    </Localized>
   );
 };

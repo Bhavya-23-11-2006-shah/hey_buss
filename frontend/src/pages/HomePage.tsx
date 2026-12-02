@@ -11,6 +11,7 @@ import {
   MicIcon,
   LocationIcon,
 } from '../components/Icons';
+import { Localized } from '../utils/Localized';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -70,6 +71,7 @@ export const HomePage: React.FC = () => {
   };
 
   return (
+    <Localized>
     <div className="space-y-8 max-w-4xl mx-auto pb-12">
       {/* Explanation Banner */}
       <div className="bg-surface border border-neutral-300 p-3 rounded-card text-xs text-muted flex items-center justify-between">
@@ -258,6 +260,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
     </div>
+    </Localized>
   );
 };
 

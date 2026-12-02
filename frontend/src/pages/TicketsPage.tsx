@@ -9,6 +9,8 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { TicketIcon } from '../components/Icons';
 import { speakText, vibrateDevice } from '../utils/speech';
 import { getKolkataTime, getKolkataToday, toMinutes } from '../utils/schedule';
+import { Localized } from '../utils/Localized';
+import { translateText } from '../utils/i18n';
 
 const TicketQRCode = lazy(() => import('../components/TicketQRCode'));
 
@@ -41,7 +43,7 @@ export const TicketsPage: React.FC = () => {
     .sort((a, b) => (b.travelDate || '').localeCompare(a.travelDate || ''));
 
   const handleCancelBooking = async (booking: Booking) => {
-    if (!window.confirm(`Cancel the booking from ${booking.from} to ${booking.to}?`)) return;
+    if (!window.confirm(translateText(`Cancel the booking from ${booking.from} to ${booking.to}?`, profile.language))) return;
     vibrateDevice(100);
     try {
       const cancelled = await apiClient.undoBooking(booking.id, booking);
@@ -60,9 +62,9 @@ export const TicketsPage: React.FC = () => {
 
   const handleShare = async (booking: Booking) => {
     vibrateDevice(50);
-    const text = `Hey Buss boarding pass: ${booking.route || 'Route'} from ${booking.from} to ${booking.to} at ${booking.departs} on ${booking.travelDate || 'date unavailable'}. Booking ID: ${booking.id}.`;
+    const text = translateText(`Hey Buss boarding pass: ${booking.route || 'Route'} from ${booking.from} to ${booking.to} at ${booking.departs} on ${booking.travelDate || 'date unavailable'}. Booking ID: ${booking.id}.`, profile.language);
     try {
-      if (navigator.share) await navigator.share({ title: 'My Hey Buss Ticket', text });
+      if (navigator.share) await navigator.share({ title: translateText('My Hey Buss Ticket', profile.language), text });
       else {
         await navigator.clipboard.writeText(text);
         setDestinationBoardText('Ticket details copied to clipboard.');
@@ -90,6 +92,7 @@ export const TicketsPage: React.FC = () => {
   );
 
   return (
+    <Localized>
     <div className="space-y-6 max-w-2xl mx-auto pb-16">
       <div className="bg-surface border border-neutral-300 p-3 rounded-card text-xs text-muted">
         <span>Tickets and travel history are saved on this device. Demo bookings do not confirm a real transit reservation.</span>
@@ -131,5 +134,6 @@ export const TicketsPage: React.FC = () => {
         </div>
       )}
     </div>
+    </Localized>
   );
 };

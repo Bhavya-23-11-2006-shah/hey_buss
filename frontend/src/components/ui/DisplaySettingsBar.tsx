@@ -4,6 +4,7 @@ import { useDisplay } from '../../lib/useDisplay';
 import { SunIcon, MoonIcon, ContrastIcon, VolumeIcon } from '../Icons';
 import { speakText } from '../../utils/speech';
 import { useStore } from '../../store/useStore';
+import { Localized } from '../../utils/Localized';
 
 interface DisplaySettingsBarProps {
   className?: string;
@@ -36,6 +37,7 @@ export const DisplaySettingsBar: React.FC<DisplaySettingsBarProps> = ({ classNam
   };
 
   return (
+    <Localized>
     <div
       role="region"
       aria-label="Display accessibility controls"
@@ -103,5 +105,6 @@ export const DisplaySettingsBar: React.FC<DisplaySettingsBarProps> = ({ classNam
         </button>
       </div>
     </div>
+    </Localized>
   );
 };

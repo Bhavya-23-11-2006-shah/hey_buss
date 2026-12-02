@@ -57,6 +57,43 @@ test('voice booking carries stop and time answers through to confirmation', asyn
   }
 })
 
+test('Hindi voice booking understands Devanagari stops, time, and confirmation', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi', needs: [] }
+  const sessionId = `voice-hindi-${Date.now()}`
+
+  const stopPrompt = await handleIntent('बस बुक करें एस्प्लेनेड से साल्ट लेक सेक्टर वी तक', sessionId, hindiProfile)
+  assert.equal(stopPrompt.uiAction.type, 'NONE')
+  assert.match(stopPrompt.spokenReply, /समय/)
+
+  const timePrompt = await handleIntent('सुबह नौ बजे', sessionId, hindiProfile)
+  assert.equal(timePrompt.uiAction.type, 'ASK_CONFIRM')
+  assert.equal(timePrompt.entities.from, 'Esplanade')
+  assert.equal(timePrompt.entities.to, 'Salt Lake Sector V')
+  assert.equal(timePrompt.entities.time, '09:00')
+  assert.match(timePrompt.spokenReply, /बुकिंग पक्की/)
+  assert.doesNotMatch(timePrompt.spokenReply, /\b(?:Kya|karoon|ke liye)\b/i)
+
+  const confirmed = await handleIntent('हाँ', sessionId, hindiProfile)
+  assert.equal(confirmed.uiAction.type, 'BOOKED')
+  assert.match(confirmed.spokenReply, /बुकिंग पक्की हो गई/)
+  assert.doesNotMatch(confirmed.spokenReply, /\bBooked\b/i)
+})
+
+test('Hindi SOS phrase is recognized and answered in Devanagari', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi' }
+  const response = await handleIntent('आपातकालीन मदद भेजें', `voice-hindi-sos-${Date.now()}`, hindiProfile)
+  assert.equal(response.uiAction.type, 'SOS')
+  assert.match(response.spokenReply, /सहायता अनुरोध/)
+  assert.doesNotMatch(response.spokenReply, /\b(?:Main|madad|bhej)\b/i)
+})
+
+test('a general Hindi request for help does not trigger SOS', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi' }
+  const response = await handleIntent('मुझे मदद चाहिए', `voice-hindi-help-${Date.now()}`, hindiProfile)
+  assert.equal(response.intent, 'HELP')
+  assert.notEqual(response.uiAction.type, 'SOS')
+})
+
 test('voice reads the free disability fare before confirmation and records zero', async () => {
   const trip = trips.find(item => item.id === 'HB-801')!
   const original = { status: trip.status, baysFree: trip.baysFree }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Localized } from '../../utils/Localized';
 
 interface StatTileProps {
   label: string;
@@ -16,6 +17,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   className = '',
 }) => {
   return (
+    <Localized>
     <div className={`card p-4 flex flex-col justify-between ${className}`}>
       <div className="flex items-center justify-between text-muted text-xs font-bold uppercase tracking-wider mb-2">
         <span>{label}</span>
@@ -30,5 +32,6 @@ export const StatTile: React.FC<StatTileProps> = ({
         </div>
       )}
     </div>
+    </Localized>
   );
 };

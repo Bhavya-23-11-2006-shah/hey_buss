@@ -12,6 +12,7 @@ import {
   CheckIcon,
 } from '../components/Icons';
 import { speakText, vibrateDevice } from '../utils/speech';
+import { Localized } from '../utils/Localized';
 
 // Lazy load Leaflet Map chunk
 const TrackingMap = lazy(() => import('../components/TrackingMap'));
@@ -109,6 +110,7 @@ export const TrackPage: React.FC = () => {
   };
 
   return (
+    <Localized>
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
       {/* Page explanation */}
       <div className="bg-surface border border-neutral-300 p-3 rounded-card text-xs text-muted flex items-center justify-between">
@@ -254,5 +256,6 @@ export const TrackPage: React.FC = () => {
         </div>
       </div>
     </div>
+    </Localized>
   );
 };

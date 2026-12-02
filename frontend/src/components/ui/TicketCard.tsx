@@ -6,6 +6,7 @@ import { LocationIcon, ClockIcon, WheelchairIcon, ShareIcon } from '../Icons';
 import { formatTravelDate } from '../../utils/schedule';
 import { useStore } from '../../store/useStore';
 import { getFareQuote } from '../../utils/fares';
+import { Localized } from '../../utils/Localized';
 
 interface TicketCardProps {
   booking: Booking;
@@ -26,6 +27,7 @@ export const TicketCard: React.FC<TicketCardProps> = ({
 }) => {
   const emergencyPhone = useStore((state) => state.emergencyPhone);
   return (
+    <Localized>
     <div
       className={`card overflow-hidden animate-ticket-in border-2 border-neutral-300 ${className}`}
       aria-label={`Bus ticket for ${booking.from} to ${booking.to}`}
@@ -145,5 +147,6 @@ export const TicketCard: React.FC<TicketCardProps> = ({
         </div>
       )}
     </div>
+    </Localized>
   );
 };

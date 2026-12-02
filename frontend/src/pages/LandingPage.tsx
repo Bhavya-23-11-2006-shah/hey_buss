@@ -14,6 +14,7 @@ import {
   HelpIcon,
   ArrowRightIcon,
 } from '../components/Icons';
+import { Localized } from '../utils/Localized';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -42,6 +43,7 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
+    <Localized>
     <div className="space-y-12 pb-16 max-w-5xl mx-auto">
       {/* Page explanation */}
       <div className="sr-only" role="doc-subtitle">
@@ -272,7 +274,7 @@ export const LandingPage: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center gap-2 font-bold text-ink">
               <CheckIcon size={18} className="text-success" />
-              <span>No Stranded Guarantee</span>
+              <span>Accessible alternatives</span>
             </div>
             <p className="text-sm text-muted">
               The booking search lists earlier and later trips that meet the selected accessibility needs.
@@ -333,6 +335,7 @@ export const LandingPage: React.FC = () => {
         </p>
       </footer>
     </div>
+    </Localized>
   );
 };
 

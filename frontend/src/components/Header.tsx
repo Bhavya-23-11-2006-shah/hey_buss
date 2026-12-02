@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore';
 import { Logo } from './Logo';
 import { BackendStatus } from './BackendStatus';
 import { SettingsIcon, MicIcon, BlindIcon, DeafIcon, WheelchairIcon } from './Icons';
+import { Localized } from '../utils/Localized';
 
 interface HeaderProps {
   onTalkClick?: () => void;
@@ -21,6 +22,7 @@ export const Header: React.FC<HeaderProps> = ({ onTalkClick, isListening = false
   };
 
   return (
+    <Localized>
     <header className="sticky top-0 z-30 bg-white border-b border-neutral-300">
       <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
         {/* Brand / Logo */}
@@ -38,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({ onTalkClick, isListening = false
           <div className="hidden lg:flex items-center gap-1.5" aria-label="Active accessibility profile">
             {profile.needs.includes('blind') && (
               <span
-                title="Blind Mode Active (Voice assistance & double-tap)"
+                title="Blind Mode Active (Voice assistance with Talk button)"
                 className="p-1.5 bg-blue-50 text-cobalt border border-blue-200 rounded-btn"
                 aria-label="Blind Mode Active"
               >
@@ -106,5 +108,6 @@ export const Header: React.FC<HeaderProps> = ({ onTalkClick, isListening = false
       </div>
       <BackendStatus />
     </header>
+    </Localized>
   );
 };

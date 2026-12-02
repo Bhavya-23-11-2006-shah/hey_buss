@@ -1,5 +1,6 @@
 import React from 'react';
 import { useStore } from '../store/useStore';
+import { Localized } from '../utils/Localized';
 
 export const DestinationBoard: React.FC = () => {
   const destinationBoardText = useStore((state) => state.destinationBoardText);
@@ -13,6 +14,7 @@ export const DestinationBoard: React.FC = () => {
     destinationBoardText === 'HEY BUSS - A BUS THAT IS READY FOR YOU';
 
   return (
+    <Localized>
     <section
       aria-label="Transit Destination Board and Live Speech Captions"
       className="w-full dest-board py-2 border-b border-black/20"
@@ -73,5 +75,6 @@ export const DestinationBoard: React.FC = () => {
         )}
       </div>
     </section>
+    </Localized>
   );
 };
