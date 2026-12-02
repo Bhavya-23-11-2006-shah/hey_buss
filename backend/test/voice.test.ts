@@ -79,6 +79,26 @@ test('Hindi voice booking understands Devanagari stops, time, and confirmation',
   assert.doesNotMatch(confirmed.spokenReply, /\bBooked\b/i)
 })
 
+test('Hindi voice booking understands the added New Town and airport demo stops', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi', needs: [] }
+  const sessionId = `voice-hindi-new-stops-${Date.now()}`
+
+  const stopPrompt = await handleIntent('बस बुक करें न्यू टाउन से एयरपोर्ट तक', sessionId, hindiProfile)
+  assert.match(stopPrompt.spokenReply, /समय/)
+
+  const timePrompt = await handleIntent('दोपहर दो बजे', sessionId, hindiProfile)
+  assert.equal(timePrompt.uiAction.type, 'ASK_CONFIRM')
+  assert.equal(timePrompt.entities.from, 'New Town Action Area I')
+  assert.equal(timePrompt.entities.to, 'Airport Gate 3')
+  assert.equal(timePrompt.uiAction.trips?.later?.id, 'HB-1301')
+  assert.match(timePrompt.spokenReply, /एयरपोर्ट गेट तीन/)
+
+  const confirmed = await handleIntent('हाँ', sessionId, hindiProfile)
+  assert.equal(confirmed.uiAction.type, 'BOOKED')
+  assert.equal(confirmed.uiAction.booking?.tripId, 'HB-1301')
+  assert.match(confirmed.spokenReply, /न्यू टाउन.*एयरपोर्ट गेट तीन/)
+})
+
 test('Hindi SOS phrase is recognized and answered in Devanagari', async () => {
   const hindiProfile: Profile = { ...profile, language: 'hi' }
   const response = await handleIntent('आपातकालीन मदद भेजें', `voice-hindi-sos-${Date.now()}`, hindiProfile)

@@ -123,16 +123,51 @@ export const MOCK_STOPS: Stop[] = [
   { id: "college-street", name: "College Street", lat: 22.5751, lng: 88.3624, note: "Quiet platform with tactile paving." },
   { id: "tollygunge", name: "Tollygunge", lat: 22.4998, lng: 88.3421, note: "Ramp space at the south entrance." },
   { id: "airport", name: "Airport Gate 3", lat: 22.654, lng: 88.4462, note: "Low curb and staff assistance point." },
+  { id: "park-street", name: "Park Street", lat: 22.5548, lng: 88.3511, note: "Sample stop; accessibility details need operator verification." },
+  { id: "gariahat", name: "Gariahat", lat: 22.5183, lng: 88.3663, note: "Sample stop; accessibility details need operator verification." },
+  { id: "jadavpur-8b", name: "Jadavpur 8B", lat: 22.4964, lng: 88.3692, note: "Sample stop; accessibility details need operator verification." },
+  { id: "new-town-aa1", name: "New Town Action Area I", lat: 22.5794, lng: 88.4701, note: "Sample stop; accessibility details need operator verification." },
+  { id: "victoria-memorial", name: "Victoria Memorial", lat: 22.5448, lng: 88.3426, note: "Sample stop; accessibility details need operator verification." },
+  { id: "shyambazar", name: "Shyambazar", lat: 22.6013, lng: 88.3737, note: "Sample stop; accessibility details need operator verification." },
 ];
 
-const MOCK_TRIPS: Trip[] = [
+export const MOCK_TRIPS: Trip[] = [
   { id: "HB-801", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:30", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-801" },
   { id: "HB-802", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "08:48", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-802" },
   { id: "HB-803", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:00", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB04A-803" },
   { id: "HB-804", route: "S12", from: "Esplanade", to: "Salt Lake Sector V", departs: "09:18", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "WB04A-804" },
   { id: "HB-901", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "09:35", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "WB19-901" },
   { id: "HB-902", route: "A4", from: "Howrah Station", to: "Airport Gate 3", departs: "10:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "WB19-902" },
+  { id: "HB-1001", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "09:40", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1001" },
+  { id: "HB-1002", route: "D1", from: "Sealdah", to: "Shyambazar", departs: "10:15", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1002" },
+  { id: "HB-1101", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "11:10", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1101" },
+  { id: "HB-1102", route: "D2", from: "Park Street", to: "Victoria Memorial", departs: "11:40", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "DEMO-1102" },
+  { id: "HB-1201", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "12:20", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1201" },
+  { id: "HB-1202", route: "D3", from: "Gariahat", to: "Jadavpur 8B", departs: "12:50", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 2, vehicleNumber: "DEMO-1202" },
+  { id: "HB-1301", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "14:15", delayMin: 0, status: "ON_TIME", ramp: false, baysFree: 0, vehicleNumber: "DEMO-1301" },
+  { id: "HB-1302", route: "D4", from: "New Town Action Area I", to: "Airport Gate 3", departs: "14:45", delayMin: 0, status: "ON_TIME", ramp: true, baysFree: 1, vehicleNumber: "DEMO-1302" },
 ];
+
+export const MOCK_ROUTE_OPTIONS = Array.from(
+  new Map(MOCK_TRIPS.map(({ from, to }) => [from, { from, to }])).values()
+);
+
+const MOCK_STOP_ALIASES: Record<string, string[]> = {
+  Esplanade: ["एस्प्लेनेड"],
+  Sealdah: ["सियालदह", "सियालदा"],
+  "Park Circus": ["पार्क सर्कस"],
+  "Howrah Station": ["हावड़ा", "हावड़ा स्टेशन"],
+  "Salt Lake Sector V": ["साल्ट लेक", "साल्ट लेक सेक्टर वी"],
+  "College Street": ["कॉलेज स्ट्रीट"],
+  Tollygunge: ["टॉलीगंज", "टॉलीगंज़"],
+  "Airport Gate 3": ["एयरपोर्ट", "एयरपोर्ट गेट 3"],
+  "Park Street": ["पार्क स्ट्रीट"],
+  Gariahat: ["गरियाहाट"],
+  "Jadavpur 8B": ["जादवपुर", "जादवपुर 8बी"],
+  "New Town Action Area I": ["न्यू टाउन", "न्यू टाउन एक्शन एरिया वन"],
+  "Victoria Memorial": ["विक्टोरिया मेमोरियल"],
+  Shyambazar: ["श्यामबाजार", "श्यामबाज़ार"],
+};
 
 function timeForNextSampleTrip(from: string, to: string): string {
   return MOCK_TRIPS.find((trip) => trip.from === from && trip.to === to)?.departs || '08:30';
@@ -477,13 +512,17 @@ export const apiClient = {
 
     // Resolve both stops from the caller's phrase instead of treating the origin as a destination.
     const mentionedStops = MOCK_STOPS
-      .filter((stop) => clean.includes(stop.name.toLowerCase()))
-      .map((stop) => ({ name: stop.name, position: clean.indexOf(stop.name.toLowerCase()) }))
+      .map((stop) => {
+        const aliases = [stop.name, ...(MOCK_STOP_ALIASES[stop.name] || [])];
+        const position = aliases.reduce((first, alias) => {
+          const index = clean.indexOf(alias.toLowerCase());
+          return index >= 0 && (first < 0 || index < first) ? index : first;
+        }, -1);
+        return { name: stop.name, position };
+      })
+      .filter((stop) => stop.position >= 0)
       .sort((a, b) => a.position - b.position);
-    const routePairs = [
-      { from: "Esplanade", to: "Salt Lake Sector V" },
-      { from: "Howrah Station", to: "Airport Gate 3" },
-    ];
+    const routePairs = MOCK_ROUTE_OPTIONS;
     if (mentionedStops.length >= 2) {
       state.from = mentionedStops[0].name;
       state.to = mentionedStops[1].name;

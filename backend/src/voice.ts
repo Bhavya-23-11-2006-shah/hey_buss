@@ -40,6 +40,12 @@ const stopAliases: Array<{ name: string; aliases: string[] }> = [
   { name: 'College Street', aliases: ['College Street', 'College St'] },
   { name: 'Tollygunge', aliases: ['Tollygunge', 'Tollygunj'] },
   { name: 'Airport Gate 3', aliases: ['Airport Gate 3', 'Airport'] },
+  { name: 'Park Street', aliases: ['Park Street', 'Park St'] },
+  { name: 'Gariahat', aliases: ['Gariahat', 'Gariahat Crossing'] },
+  { name: 'Jadavpur 8B', aliases: ['Jadavpur 8B', 'Jadavpur Eight B', 'Jadavpur'] },
+  { name: 'New Town Action Area I', aliases: ['New Town Action Area I', 'New Town Action Area One', 'New Town'] },
+  { name: 'Victoria Memorial', aliases: ['Victoria Memorial', 'Victoria'] },
+  { name: 'Shyambazar', aliases: ['Shyambazar', 'Shyam Bazar'] },
 ]
 const hindiStopNames: Array<[RegExp, string]> = [
   [/एस्प्लेनेड/gu, 'Esplanade'],
@@ -50,7 +56,34 @@ const hindiStopNames: Array<[RegExp, string]> = [
   [/कॉलेज\s+स्ट्रीट/gu, 'College Street'],
   [/टॉलीगंज|टॉलीगंज़/gu, 'Tollygunge'],
   [/एयरपोर्ट(?:\s+गेट\s+3)?/gu, 'Airport Gate 3'],
+  [/पार्क\s+स्ट्रीट/gu, 'Park Street'],
+  [/गरियाहाट/gu, 'Gariahat'],
+  [/जादवपुर(?:\s+8\s*(?:बी|B))?/gu, 'Jadavpur 8B'],
+  [/न्यू\s+टाउन(?:\s+एक्शन\s+एरिया\s+(?:I|1|एक|वन))?/gu, 'New Town Action Area I'],
+  [/विक्टोरिया\s+मेमोरियल/gu, 'Victoria Memorial'],
+  [/श्याम\s*बाज़ार|श्याम\s*बाजार/gu, 'Shyambazar'],
 ]
+const hindiStopLabels: Record<string, string> = {
+  Esplanade: 'एस्प्लेनेड',
+  Sealdah: 'सियालदह',
+  'Park Circus': 'पार्क सर्कस',
+  'Salt Lake Sector V': 'साल्ट लेक सेक्टर पाँच',
+  'Howrah Station': 'हावड़ा स्टेशन',
+  'College Street': 'कॉलेज स्ट्रीट',
+  Tollygunge: 'टॉलीगंज',
+  'Airport Gate 3': 'एयरपोर्ट गेट तीन',
+  'Park Street': 'पार्क स्ट्रीट',
+  Gariahat: 'गरियाहाट',
+  'Jadavpur 8B': 'जादवपुर 8बी',
+  'New Town Action Area I': 'न्यू टाउन एक्शन एरिया एक',
+  'Victoria Memorial': 'विक्टोरिया मेमोरियल',
+  Shyambazar: 'श्यामबाज़ार',
+}
+
+function spokenStopName(name: string | undefined, language: Profile['language']): string {
+  if (!name) return ''
+  return language === 'hi' ? hindiStopLabels[name] || name : name
+}
 
 const hindiNumberWords: Array<[string, string]> = [
   ['ग्यारह', '11'],
@@ -208,7 +241,7 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
     return {
       intent: 'BOOK_TRIP', entities: session.slots,
       spokenReply: profile.language === 'hi'
-        ? `मार्ग ${trip.route}, ${session.slots.to} के लिए ${trip.departs} बजे। ${fareSummary} बुकिंग पक्की करने के लिए हाँ, या रद्द करने के लिए नहीं कहें।`
+        ? `मार्ग ${trip.route}, ${spokenStopName(session.slots.to, profile.language)} के लिए ${trip.departs} बजे। ${fareSummary} बुकिंग पक्की करने के लिए हाँ, या रद्द करने के लिए नहीं कहें।`
         : `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${fareSummary} Say yes to confirm, or no to cancel.`.trim(),
       uiAction: { type: 'ASK_CONFIRM', trips: alternatives }, needsConfirmation: true,
     }
@@ -221,7 +254,7 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
     return {
       intent: 'SEARCH_TRIP', entities: session.slots,
       spokenReply: profile.language === 'hi'
-        ? `${session.slots.from} से ${session.slots.to} के लिए बसें मिल गई हैं।`
+        ? `${spokenStopName(session.slots.from, profile.language)} से ${spokenStopName(session.slots.to, profile.language)} के लिए बसें मिल गई हैं।`
         : `I found buses from ${session.slots.from} to ${session.slots.to}.`,
       uiAction: { type: 'SHOW_TRIPS', trips: alt }, needsConfirmation: false,
     }
@@ -301,7 +334,7 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
     ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
     : ''
   const spokenReply = profile.language === 'hi'
-    ? `बुकिंग पक्की हो गई। ${session.slots.from} से ${session.slots.to} तक, समय ${trip.departs} बजे। ${fareSummary}`.trim()
+    ? `बुकिंग पक्की हो गई। ${spokenStopName(session.slots.from, profile.language)} से ${spokenStopName(session.slots.to, profile.language)} तक, समय ${trip.departs} बजे। ${fareSummary}`.trim()
     : `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}. ${fareSummary}`.trim()
   return { intent: 'CONFIRM', entities: session.slots, spokenReply, uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { ALLOW_DEMO_FALLBACK, apiClient, checkBackendHealth, IS_REAL_BACKEND } from '../api/client';
+import { ALLOW_DEMO_FALLBACK, apiClient, checkBackendHealth, IS_REAL_BACKEND, MOCK_ROUTE_OPTIONS } from '../api/client';
 import type { Trip, TripsSearchResult } from '../types';
 import { Button } from '../components/ui/Button';
 import { TripCard } from '../components/TripCard';
@@ -45,7 +45,7 @@ export const BookPage: React.FC = () => {
   const [initialService] = useState(() => getNextDemoDeparture(new Date(), profile.needs.includes('wheelchair')));
   const [step, setStep] = useState<1 | 2 | 3>(initialVoice?.uiAction?.trips ? 2 : 1);
 
-  // Form states (real Kolkata stops)
+  // Form states for the Kolkata sample stops
   const [fromStop, setFromStop] = useState(initialOrigin);
   const [toStop, setToStop] = useState(initialDestination || 'Salt Lake Sector V');
   const [time, setTime] = useState(initialVoice?.entities?.time || initialService.departs);
@@ -61,10 +61,7 @@ export const BookPage: React.FC = () => {
   // Slide-to-confirm progress
   const [sliderVal, setSliderVal] = useState(0);
 
-  const routeOptions = [
-    { from: 'Esplanade', to: 'Salt Lake Sector V' },
-    { from: 'Howrah Station', to: 'Airport Gate 3' },
-  ];
+  const routeOptions = MOCK_ROUTE_OPTIONS;
   const destination = routeOptions.find((route) => route.from === fromStop)?.to;
   const timeDifference = (departure: string) => {
     const toMinutes = (value: string) => {

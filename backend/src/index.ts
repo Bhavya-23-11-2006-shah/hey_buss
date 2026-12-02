@@ -240,6 +240,14 @@ app.post('/api/demo/reset', (_req, res) => {
     'HB-804': { status: 'ON_TIME', delay: 0, bays: 2 },
     'HB-901': { status: 'ON_TIME', delay: 0, bays: 0 },
     'HB-902': { status: 'ON_TIME', delay: 0, bays: 1 },
+    'HB-1001': { status: 'ON_TIME', delay: 0, bays: 2 },
+    'HB-1002': { status: 'ON_TIME', delay: 0, bays: 1 },
+    'HB-1101': { status: 'ON_TIME', delay: 0, bays: 2 },
+    'HB-1102': { status: 'ON_TIME', delay: 0, bays: 0 },
+    'HB-1201': { status: 'ON_TIME', delay: 0, bays: 1 },
+    'HB-1202': { status: 'ON_TIME', delay: 0, bays: 2 },
+    'HB-1301': { status: 'ON_TIME', delay: 0, bays: 0 },
+    'HB-1302': { status: 'ON_TIME', delay: 0, bays: 1 },
   }
   for (const trip of trips) {
     trip.status = defaults[trip.id].status

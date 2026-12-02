@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { checkBackendHealth } from '../api/client';
+import { checkBackendHealth, MOCK_ROUTE_OPTIONS, MOCK_STOPS } from '../api/client';
 import { formatTravelDate, getKolkataTime, getKolkataToday, getNextDemoDeparture, toMinutes } from '../utils/schedule';
 import { Button } from '../components/ui/Button';
 import { StatTile } from '../components/ui/StatTile';
@@ -240,8 +240,8 @@ export const HomePage: React.FC = () => {
 
       {/* Live Status Counts Strip */}
       <section aria-label="Kolkata network status" className="grid grid-cols-3 gap-3">
-        <StatTile label="Sample Routes" value="2" subtext="Demo schedule" />
-        <StatTile label="Stops Listed" value="8" subtext="Kolkata demo data" />
+        <StatTile label="Sample Routes" value={String(MOCK_ROUTE_OPTIONS.length)} subtext="Demo schedule" />
+        <StatTile label="Stops Listed" value={String(MOCK_STOPS.length)} subtext="Kolkata demo data" />
         <StatTile label="Trip Status" value="Demo" subtext="Sample timetable; check availability" />
       </section>
 

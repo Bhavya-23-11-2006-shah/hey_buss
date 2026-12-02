@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MOCK_STOPS, MOCK_TRIPS } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { StatTile } from '../components/ui/StatTile';
 import { RouteBadge } from '../components/ui/RouteBadge';
@@ -248,8 +249,8 @@ export const LandingPage: React.FC = () => {
 
       {/* Stats Strip */}
       <section aria-label="System stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatTile label="Sample Fleet" value="6 Trips" subtext="In-memory demo schedule" />
-        <StatTile label="Stops Listed" value="8" subtext="Kolkata sample locations" />
+        <StatTile label="Sample Fleet" value={`${MOCK_TRIPS.length} Trips`} subtext="In-memory demo schedule" />
+        <StatTile label="Stops Listed" value={String(MOCK_STOPS.length)} subtext="Kolkata sample locations" />
         <StatTile label="Ticket History" value="On Device" subtext="Saved in this browser" />
         <StatTile label="Accessibility" value="Tools" subtext="Screen reader and text support" />
       </section>

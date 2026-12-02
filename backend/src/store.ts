@@ -9,6 +9,12 @@ export const stops: Stop[] = [
   { id: 'college-street', name: 'College Street', lat: 22.5751, lng: 88.3624, note: 'Quiet platform with tactile paving.' },
   { id: 'tollygunge', name: 'Tollygunge', lat: 22.4998, lng: 88.3421, note: 'Ramp space at the south entrance.' },
   { id: 'airport', name: 'Airport Gate 3', lat: 22.6540, lng: 88.4462, note: 'Low curb and staff assistance point.' },
+  { id: 'park-street', name: 'Park Street', lat: 22.5548, lng: 88.3511, note: 'Sample stop; accessibility details need operator verification.' },
+  { id: 'gariahat', name: 'Gariahat', lat: 22.5183, lng: 88.3663, note: 'Sample stop; accessibility details need operator verification.' },
+  { id: 'jadavpur-8b', name: 'Jadavpur 8B', lat: 22.4964, lng: 88.3692, note: 'Sample stop; accessibility details need operator verification.' },
+  { id: 'new-town-aa1', name: 'New Town Action Area I', lat: 22.5794, lng: 88.4701, note: 'Sample stop; accessibility details need operator verification.' },
+  { id: 'victoria-memorial', name: 'Victoria Memorial', lat: 22.5448, lng: 88.3426, note: 'Sample stop; accessibility details need operator verification.' },
+  { id: 'shyambazar', name: 'Shyambazar', lat: 22.6013, lng: 88.3737, note: 'Sample stop; accessibility details need operator verification.' },
 ]
 
 export const trips: Trip[] = [
@@ -18,6 +24,14 @@ export const trips: Trip[] = [
   { id: 'HB-804', route: 'S12', from: 'Esplanade', to: 'Salt Lake Sector V', departs: '09:18', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'WB04A-804' },
   { id: 'HB-901', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '09:35', delayMin: 0, status: 'ON_TIME', ramp: false, baysFree: 0, vehicleNumber: 'WB19-901' },
   { id: 'HB-902', route: 'A4', from: 'Howrah Station', to: 'Airport Gate 3', departs: '10:10', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'WB19-902' },
+  { id: 'HB-1001', route: 'D1', from: 'Sealdah', to: 'Shyambazar', departs: '09:40', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'DEMO-1001' },
+  { id: 'HB-1002', route: 'D1', from: 'Sealdah', to: 'Shyambazar', departs: '10:15', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'DEMO-1002' },
+  { id: 'HB-1101', route: 'D2', from: 'Park Street', to: 'Victoria Memorial', departs: '11:10', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'DEMO-1101' },
+  { id: 'HB-1102', route: 'D2', from: 'Park Street', to: 'Victoria Memorial', departs: '11:40', delayMin: 0, status: 'ON_TIME', ramp: false, baysFree: 0, vehicleNumber: 'DEMO-1102' },
+  { id: 'HB-1201', route: 'D3', from: 'Gariahat', to: 'Jadavpur 8B', departs: '12:20', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'DEMO-1201' },
+  { id: 'HB-1202', route: 'D3', from: 'Gariahat', to: 'Jadavpur 8B', departs: '12:50', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 2, vehicleNumber: 'DEMO-1202' },
+  { id: 'HB-1301', route: 'D4', from: 'New Town Action Area I', to: 'Airport Gate 3', departs: '14:15', delayMin: 0, status: 'ON_TIME', ramp: false, baysFree: 0, vehicleNumber: 'DEMO-1301' },
+  { id: 'HB-1302', route: 'D4', from: 'New Town Action Area I', to: 'Airport Gate 3', departs: '14:45', delayMin: 0, status: 'ON_TIME', ramp: true, baysFree: 1, vehicleNumber: 'DEMO-1302' },
 ]
 
 export const bookings = new Map<string, Booking>()
@@ -27,6 +41,12 @@ const stopAliases: Record<string, string[]> = {
   'Howrah Station': ['howrah', 'haora', 'howrah station'],
   'Tollygunge': ['tollygunge', 'tollygunj'],
   'Salt Lake Sector V': ['sector v', 'sector five', 'salt lake sector v', 'salt lake'],
+  'Park Street': ['park street', 'park st'],
+  'Gariahat': ['gariahat', 'gariahat crossing'],
+  'Jadavpur 8B': ['jadavpur 8b', 'jadavpur eight b', 'jadavpur'],
+  'New Town Action Area I': ['new town action area i', 'new town action area one', 'new town'],
+  'Victoria Memorial': ['victoria memorial', 'victoria'],
+  'Shyambazar': ['shyambazar', 'shyam bazar'],
 }
 
 function normaliseStopName(value: string): string {
