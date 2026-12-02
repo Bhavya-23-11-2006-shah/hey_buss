@@ -163,11 +163,11 @@ export const HelpPage: React.FC = () => {
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
             <span className="font-bold text-cobalt">Plan and book</span>
-            <p className="text-xs text-muted">“Find a bus from Esplanade to Salt Lake Sector V at 9am.”</p>
+            <p className="text-xs text-muted">“Book a demo bus from Esplanade to Salt Lake Sector V at 9am.”</p>
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
             <span className="font-bold text-cobalt">Trip status</span>
-            <p className="text-xs text-muted">“Where is my bus?” or “Take the next accessible bus.”</p>
+            <p className="text-xs text-muted">“Where is my bus?” or “When is the next accessible bus on S12?” Use the Track page button to reassign an existing demo booking.</p>
           </div>
           <div className="p-3 bg-white border border-neutral-300 rounded-btn space-y-1">
             <span className="font-bold text-cobalt">Help and SOS</span>
