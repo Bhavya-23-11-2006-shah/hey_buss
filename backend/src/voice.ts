@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { bookings, findAlternatives, isAccessible, stops, trips, nextServiceDateForTime, kolkataMinutes, minutes } from './store'
+import { bookings, findAlternatives, isAccessible, stops, trips, nextServiceDateForTime, kolkataMinutes, kolkataToday, minutes } from './store'
 import { Booking, Profile, Trip } from './types'
 import { getFareQuote } from './fares'
 
@@ -196,14 +196,14 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       uiAction: { type: 'SOS' }, needsConfirmation: false,
     }
   }
-  const isBookingRequest = /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/u.test(spoken)
+  const isBookingRequest = /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/iu.test(spoken)
   if (isBookingRequest && !session.bookingIntent && !session.pendingTrip) session.slots = {}
   if (isBookingRequest) session.bookingIntent = true
   session.slots = extractSlots(spoken, session.slots)
   if (session.slots.from && session.slots.to) {
     session.lastRoute = { from: session.slots.from, to: session.slots.to }
   }
-  if (/\bnext\b|अगली|अगला/u.test(spoken) && !session.slots.time && session.slots.from && session.slots.to) {
+  if (/\bnext\b|अगली|अगला/iu.test(spoken) && !session.slots.time && session.slots.from && session.slots.to) {
     const now = kolkataMinutes()
     const nextTrip = trips
       .filter(trip => trip.from === session.slots.from && trip.to === session.slots.to)
@@ -218,7 +218,7 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       session.slots.travelDate = nextServiceDateForTime(nextTrip.departs)
     }
   }
-  if (/cancel|band karo|cancel karo|रद्द/u.test(spoken)) {
+  if (/cancel|band karo|cancel karo|रद्द/iu.test(spoken)) {
     const hadPendingTrip = Boolean(session.pendingTrip)
     session.pendingTrip = undefined
     session.bookingIntent = false
@@ -235,20 +235,20 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       needsConfirmation: false,
     }
   }
-  const declinesBooking = /^(?:no|nope|nah|nahi|nahin|नहीं|नही)(?:[\s,.!?]|$)|\b(?:don't book|do not book|not now|stop)\b/iu.test(spoken)
+  const declinesBooking = /^(?:no|nope|nah|nahi|nahin|नहीं|नही)(?:[\s,.!?]+(?:please|thanks|thank you|धन्यवाद|शुक्रिया))?[\s,.!?]*$|\b(?:don't book|do not book|not now|stop|mat\s+book(?:\s+(?:karo|karna))?|book\s+mat(?:\s+(?:karo|karna))?)\b|(?:मत\s+बुक(?:\s+करें|\s+करो)?|बुक\s+मत(?:\s+करें|\s+करो)?|बुक\s+नहीं\s+करना)/iu.test(spoken)
   if (declinesBooking && (session.pendingTrip || session.bookingIntent)) {
     session.pendingTrip = undefined
     session.bookingIntent = false
     session.slots = {}
     return { intent: 'CANCEL', entities: {}, spokenReply: profile.language === 'hi' ? 'ठीक है, बुकिंग नहीं की गई।' : 'Okay, I did not book that trip.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
-  if (/where|track|kahaan|kahan|कहाँ|स्थिति/u.test(spoken)) {
+  if (/where|track|kahaan|kahan|कहाँ|स्थिति/iu.test(spoken)) {
     return { intent: 'TRACK_BUS', entities: session.slots, spokenReply: profile.language === 'hi' ? 'मैं बस की उपलब्ध स्थिति दिखा रहा हूँ।' : 'I am showing the available bus status.', uiAction: { type: 'SHOW_TRACKING' }, needsConfirmation: false }
   }
-  if (/^(?:yes|yeah|yep|sure|okay|ok|confirm(?: it| booking)?|book (?:it|this|that)|please book (?:it|this|that)|haan|ha|हाँ|हां|पक्का|जी(?: हाँ)?)(?:[\s,.!?]|$)/iu.test(spoken) && session.pendingTrip && !declinesBooking) {
+  if (/^(?:yes|yeah|yep|sure|okay|ok|confirm(?: it| booking)?|book (?:it|this|that)|please book (?:it|this|that)|haan|ha|हाँ|हां|पक्का|जी(?:\s+(?:हाँ|हां))?|ठीक(?:\s+है)?|theek hai|bilkul)(?:[\s,.!?]+(?:please|thanks|thank you|जी|ji|धन्यवाद))?[\s,.!?]*$/iu.test(spoken) && session.pendingTrip && !declinesBooking) {
     return createBooking(session.pendingTrip, spoken, session, profile, onBooking)
   }
-  if (/\b(next|baad|later)\b|अगली|बाद में/u.test(spoken) && !isBookingRequest && !session.bookingIntent) {
+  if (/\b(next|baad|later)\b|अगली|बाद में/iu.test(spoken) && !isBookingRequest && !session.bookingIntent) {
     return { intent: 'TAKE_NEXT', entities: { preference: 'later' }, spokenReply: profile.language === 'hi' ? 'मैं अगली बस देख रहा हूँ।' : 'I am checking the next bus.', uiAction: { type: 'NONE' }, needsConfirmation: false }
   }
   const missing = firstMissing(session.slots)
@@ -272,18 +272,21 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       }
     }
     session.pendingTrip = trip
+    const departureDay = travelDate === kolkataToday()
+      ? (profile.language === 'hi' ? 'आज' : 'today')
+      : (profile.language === 'hi' ? 'कल' : 'tomorrow')
     const fareSummary = profile.disabilityFareEligible === true
       ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
       : ''
     return {
       intent: 'BOOK_TRIP', entities: session.slots,
       spokenReply: profile.language === 'hi'
-        ? `मार्ग ${trip.route}, ${spokenStopName(session.slots.to, profile.language)} के लिए ${trip.departs} बजे। ${fareSummary} बुकिंग पक्की करने के लिए हाँ, या रद्द करने के लिए नहीं कहें।`
-        : `${trip.route} to ${session.slots.to}, departing ${trip.departs}. ${fareSummary} Say yes to confirm, or no to cancel.`.trim(),
+        ? `मार्ग ${trip.route}, ${spokenStopName(session.slots.to, profile.language)} के लिए ${departureDay} ${trip.departs} बजे। यह वास्तविक बस टिकट नहीं, केवल डेमो बुकिंग है। ${fareSummary}बुकिंग पक्की करने के लिए हाँ, या रद्द करने के लिए नहीं कहें।`
+        : `${trip.route} to ${session.slots.to}, departing ${departureDay} at ${trip.departs}. This is a demo only, not a real reservation. ${fareSummary}Say yes to confirm, or no to cancel.`,
       uiAction: { type: 'ASK_CONFIRM', trips: alternatives }, needsConfirmation: true,
     }
   }
-  if (/search|bus|buss|trip|journey|jaana|jana|जाना|बस|खोज/u.test(spoken) || mentionedStopsInText(spoken) || session.slots.from || session.slots.to) {
+  if (/search|bus|buss|trip|journey|jaana|jana|जाना|बस|खोज/iu.test(spoken) || mentionedStopsInText(spoken) || session.slots.from || session.slots.to) {
     if (missing) return askMissing(missing, session, profile)
     const travelDate = session.slots.travelDate || nextServiceDateForTime(session.slots.time!)
     session.slots.travelDate = travelDate
@@ -296,7 +299,7 @@ function fallback(text: string, session: VoiceSession, profile: Profile, onBooki
       uiAction: { type: 'SHOW_TRIPS', trips: alt }, needsConfirmation: false,
     }
   }
-  if (/help|madad|sahayata|मदद|सहायता/u.test(spoken)) {
+  if (/help|madad|sahayata|मदद|सहायता/iu.test(spoken)) {
     return {
       intent: 'HELP', entities: session.slots,
       spokenReply: profile.language === 'hi'
@@ -345,7 +348,7 @@ function unknown(profile: Profile): VoiceResponse {
 
 function isRouteInfoQuestion(text: string): boolean {
   const normalized = normalizeHindiVoiceText(cleanWake(text)).toLowerCase()
-  return /\b(route|routes|line|stop|stops|stoppage|stoppages|via|schedule|times?|timings?|departures?|when|next bus|wheelchair|ramp|accessible|accessibility|fare|price|cost|how long|travel time|duration|arrival time|how far|what can i ask|about|today|tomorrow)\b|मार्ग|रास्ता|स्टॉप|ठहराव|समय|अगली बस|व्हीलचेयर|रैंप|सुगम|किराया|कितना समय|क्या पूछ|आज|कल/u.test(normalized)
+  return /\b(route|routes|line|stop|stops|stoppage|stoppages|via|schedule|times?|timings?|departures?|when|next(?:\s+(?:bus|departure|one))?|wheelchair|ramp|accessible|accessibility|fare|price|cost|how long|travel time|duration|arrival time|how far|what can i ask|about|today|tomorrow)\b|मार्ग|रास्ता|स्टॉप|ठहराव|समय|अगली बस|व्हीलचेयर|रैंप|सुगम|किराया|कितना समय|क्या पूछ|आज|कल/u.test(normalized)
 }
 
 function routeInfo(text: string, profile: Profile, session: VoiceSession): VoiceResponse {
@@ -354,7 +357,7 @@ function routeInfo(text: string, profile: Profile, session: VoiceSession): Voice
   const mentioned = stopsMentioned(normalized)
   const routeCode = [...new Set(trips.map(trip => trip.route))]
     .find(route => new RegExp(`\\b${route}\\b`, 'i').test(normalized))
-  const asksSchedule = /\b(schedule|times?|timings?|departures?|what time|when|next bus|first bus|last bus|today|tomorrow)\b|समय|अगली बस|पहली बस|आखिरी बस|आज|कल/u.test(normalized)
+  const asksSchedule = /\b(schedule|times?|timings?|departures?|what time|when|next(?:\s+(?:bus|departure|one))?|first bus|last bus|today|tomorrow)\b|समय|अगली बस|पहली बस|आखिरी बस|आज|कल/u.test(normalized)
   const asksFullSchedule = /\b(schedule|times|timings?|departures?|all times)\b|समय-सारणी|समय सारणी/u.test(normalized)
   const asksAllRoutes = asksSchedule && (/\b(?:all|every)\b|सभी|सारे|सारी|हर/u.test(normalized))
   const hasExplicitRoute = Boolean(routeCode) || mentioned.length > 0
@@ -376,7 +379,7 @@ function routeInfo(text: string, profile: Profile, session: VoiceSession): Voice
     (asksAccessibility && mentioned.length === 1 && !routeCode)
   const asksFare = /\b(fare|price|cost)\b|किराया|कीमत/u.test(normalized)
   const asksDuration = /\b(how long|travel time|duration|how far|arrival time)\b|कितना समय|कब पहुँच/u.test(normalized)
-  const asksNext = /\b(next bus|next departure)\b|अगली बस/u.test(normalized)
+  const asksNext = /\bnext(?:\s+(?:bus|departure|one))?\b|अगली बस/u.test(normalized)
   const asksTomorrow = /\b(tomorrow|next day)\b|कल/u.test(normalized)
   const time = extractTime(normalized)
 
@@ -534,6 +537,9 @@ function routeInfo(text: string, profile: Profile, session: VoiceSession): Voice
 
 function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profile: Profile, onBooking?: (booking: Booking) => void): VoiceResponse {
   const travelDate = session.slots.travelDate || nextServiceDateForTime(trip.departs)
+  const departureDay = travelDate === kolkataToday()
+    ? (profile.language === 'hi' ? 'आज' : 'today')
+    : (profile.language === 'hi' ? 'कल' : 'tomorrow')
   if (travelDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ||
     (travelDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) && minutes(trip.departs) < kolkataMinutes())) {
     session.pendingTrip = undefined
@@ -566,8 +572,8 @@ function createBooking(trip: Trip, _spoken: string, session: VoiceSession, profi
     ? profile.language === 'hi' ? 'कुल किराया शून्य रुपये है।' : 'Total fare is zero rupees under the free disability fare.'
     : ''
   const spokenReply = profile.language === 'hi'
-    ? `बुकिंग पक्की हो गई। ${spokenStopName(session.slots.from, profile.language)} से ${spokenStopName(session.slots.to, profile.language)} तक, समय ${trip.departs} बजे। ${fareSummary}`.trim()
-    : `Booked. ${session.slots.from} to ${session.slots.to} at ${trip.departs}. ${fareSummary}`.trim()
+    ? `डेमो बुकिंग पक्की हो गई। ${spokenStopName(session.slots.from, profile.language)} से ${spokenStopName(session.slots.to, profile.language)} तक, ${departureDay} ${trip.departs} बजे। ${fareSummary}यह वास्तविक बस टिकट नहीं है।`
+    : `Demo booking confirmed: ${session.slots.from} to ${session.slots.to}, ${departureDay} at ${trip.departs}. ${fareSummary}This is a demo only; no real ticket was reserved.`
   return { intent: 'CONFIRM', entities: session.slots, spokenReply, uiAction: { type: 'BOOKED', booking }, needsConfirmation: false }
 }
 
@@ -632,11 +638,13 @@ export async function handleIntent(text: string, sessionId: string, profile: Pro
       needsConfirmation: false,
     }
   }
-  const bookingPhrase = /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/u.test(clean)
+  const bookingPhrase = /\b(book|reserve|ticket|booking)\b|book karo|बुक|आरक्षित/iu.test(clean)
   const asksUnavailableMetric = /\b(fare|price|cost|how long|travel time|duration|arrival time|how far)\b|किराया|कीमत|कितना समय|कब पहुँच/u.test(clean)
-  const asksToTakeNext = /\b(?:take|get|catch|ride|board)\s+(?:the\s+)?next(?:\s+accessible)?\s+bus\b|अगली बस लें/iu.test(clean)
+  const asksToTakeNext = /\b(?:take|get|catch|ride|board)\s+(?:the\s+)?next(?:\s+accessible)?(?:\s+(?:bus|one))?\b|अगली बस लें/iu.test(clean)
+  const routeContextFollowUp = Boolean(session.lastRoute) &&
+    /^(?:(?:and|what about|then)\s+)?(?:the\s+)?next(?:\s+(?:one|bus|departure))?[?.!]*$/iu.test(clean)
   if (!session.bookingIntent && !session.pendingTrip && !bookingPhrase &&
-    !asksToTakeNext && (isRouteInfoQuestion(clean) || asksUnavailableMetric)) {
+    !asksToTakeNext && (isRouteInfoQuestion(clean) || asksUnavailableMetric || routeContextFollowUp)) {
     return routeInfo(clean, profile, session)
   }
   const deterministicRouteIntent = session.bookingIntent || Boolean(session.pendingTrip) ||

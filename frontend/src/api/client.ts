@@ -222,12 +222,12 @@ function getMockRouteInfo(
   profile: Profile,
   state: MockSessionState
 ): VoiceIntentResponse | null {
-  const asksRouteInfo = /\b(route|routes|line|stop|stops|stoppage|stoppages|via|schedule|times?|timings?|departures?|when|next bus|wheelchair|ramp|accessible|accessibility|fare|price|cost|how long|travel time|duration|arrival time|how far|what can i ask|about|which bus|what bus|today|tomorrow)\b|मार्ग|रास्ता|स्टॉप|ठहराव|समय|अगली बस|व्हीलचेयर|रैंप|सुगम|दिव्यांग|किराया|कीमत|कितना समय|कब पहुँच|क्या पूछ|आज|कल/u.test(text);
-  const asksSchedule = /\b(schedule|times?|timings?|departures?|what time|when|next bus|first bus|last bus|today|tomorrow)\b|समय|अगली बस|पहली बस|आखिरी बस|आज|कल/u.test(text);
+  const asksRouteInfo = /\b(route|routes|line|stop|stops|stoppage|stoppages|via|schedule|times?|timings?|departures?|when|next(?:\s+(?:bus|departure|one))?|wheelchair|ramp|accessible|accessibility|fare|price|cost|how long|travel time|duration|arrival time|how far|what can i ask|about|which bus|what bus|today|tomorrow)\b|मार्ग|रास्ता|स्टॉप|ठहराव|समय|अगली बस|व्हीलचेयर|रैंप|सुगम|दिव्यांग|किराया|कीमत|कितना समय|कब पहुँच|क्या पूछ|आज|कल/u.test(text);
+  const asksSchedule = /\b(schedule|times?|timings?|departures?|what time|when|next(?:\s+(?:bus|departure|one))?|first bus|last bus|today|tomorrow)\b|समय|अगली बस|पहली बस|आखिरी बस|आज|कल/u.test(text);
   const asksFullSchedule = /\b(schedule|times|timings?|departures?|all times)\b|समय-सारणी|समय सारणी/u.test(text);
-  const asksNext = /\b(next bus|next departure)\b|अगली बस/u.test(text);
+  const asksNext = /\bnext(?:\s+(?:bus|departure|one))?\b|अगली बस/u.test(text);
   const asksTomorrow = /\b(tomorrow|next day)\b|कल/u.test(text);
-  const asksToTakeNext = /\b(?:take|get|catch|ride|board)\s+(?:the\s+)?next(?:\s+accessible)?\s+bus\b|अगली बस लें/u.test(text);
+  const asksToTakeNext = /\b(?:take|get|catch|ride|board)\s+(?:the\s+)?next(?:\s+accessible)?(?:\s+(?:bus|one))?\b|अगली बस लें/u.test(text);
   const isBookingRequest = /\b(?:book|reserve|ticket|booking)\b|बुक|आरक्षित/u.test(text);
   const asksUnavailableMetric = /\b(fare|price|cost|how long|travel time|duration|arrival time|how far)\b|किराया|कीमत|कितना समय|कब पहुँच/u.test(text);
   const routeTrips = [...new Set(MOCK_TRIPS.map((trip) => trip.route))];
@@ -717,7 +717,7 @@ export const apiClient = {
       };
     }
 
-    if (state.step === "AWAITING_CONFIRM" && /^(?:no|nope|nah|nahi|nahin|नहीं|नही)(?:[\s,.!?]|$)|\b(?:don't book|do not book|not now|stop)\b/iu.test(clean)) {
+    if (state.step === "AWAITING_CONFIRM" && (/^(?:no|nope|nah|nahi|nahin|नहीं|नही)(?:[\s,.!?]+(?:please|thanks|thank you|धन्यवाद|शुक्रिया))?[\s,.!?]*$|\b(?:don't book|do not book|not now|stop|mat\s+book(?:\s+(?:karo|karna))?|book\s+mat(?:\s+(?:karo|karna))?)\b|(?:मत\s+बुक(?:\s+करें|\s+करो)?|बुक\s+मत(?:\s+करें|\s+करो)?|बुक\s+नहीं\s+करना)/iu.test(clean))) {
       state.selectedTrip = null;
       state.step = "IDLE";
       return {
@@ -748,20 +748,14 @@ export const apiClient = {
 
     // Take next
     if (clean.includes("next") || clean.includes("अगली")) {
-      if (state.activeBooking) {
-        state.activeBooking.status = "REASSIGNED";
-        state.activeBooking.departs = formatTime(25);
-        state.activeBooking.message = "The demo booking was moved to a sample later departure.";
-        broadcastBookingUpdate(state.activeBooking);
-      }
       return {
         intent: "TAKE_NEXT",
         entities: { preference: "later" },
         spokenReply:
           profile.language === "hi"
-            ? "आपको अगली बस में स्थानांतरित कर दिया गया है।"
-            : "You have been reassigned to the next accessible bus.",
-        uiAction: { type: "BOOKED", booking: state.activeBooking || undefined },
+            ? "आपकी बुकिंग में कोई बदलाव नहीं किया है। अगली सूचीबद्ध बस देखने के लिए मार्ग का नाम बताएं।"
+            : "I have not changed your booking. Name the route to check its next listed bus.",
+        uiAction: { type: "NONE" },
         needsConfirmation: false,
       };
     }
@@ -769,7 +763,7 @@ export const apiClient = {
     // Confirm booking
     if (
       state.step === "AWAITING_CONFIRM" &&
-      /^(?:yes|yeah|yep|sure|okay|ok|confirm(?: it| booking)?|book (?:it|this|that)|please book (?:it|this|that)|haan|ha|हाँ|हां|पक्का)(?:[\s,.!?]|$)/iu.test(clean)
+      /^(?:yes|yeah|yep|sure|okay|ok|confirm(?: it| booking)?|book (?:it|this|that)|please book (?:it|this|that)|haan|ha|हाँ|हां|पक्का|जी(?:\s+(?:हाँ|हां))?|ठीक(?:\s+है)?|theek hai|bilkul)(?:[\s,.!?]+(?:please|thanks|thank you|जी|ji|धन्यवाद))?[\s,.!?]*$/iu.test(clean)
     ) {
       if (!state.selectedTrip) {
         return {
@@ -807,8 +801,8 @@ export const apiClient = {
         entities: {},
         spokenReply:
           profile.language === "hi"
-            ? `डेमो बुकिंग ${booking.route} पर ${booking.departs} बजे के लिए सेव हुई। ${profile.disabilityFareEligible === true ? 'कुल किराया शून्य रुपये है। ' : ''}बस कर्मचारियों को सूचित नहीं किया गया।`
-            : `Demo booking saved for route ${booking.route} at ${booking.departs}. ${profile.disabilityFareEligible === true ? 'The total fare is zero rupees. ' : ''}Bus crew was not notified.`,
+            ? `डेमो बुकिंग ${booking.route} पर ${booking.travelDate === getKolkataToday() ? 'आज' : 'कल'} ${booking.departs} बजे के लिए सेव हुई। ${profile.disabilityFareEligible === true ? 'कुल किराया शून्य रुपये है। ' : ''}बस कर्मचारियों को सूचित नहीं किया गया। यह वास्तविक बस टिकट नहीं है।`
+            : `Demo booking saved for route ${booking.route}, ${booking.travelDate === getKolkataToday() ? 'today' : 'tomorrow'} at ${booking.departs}. ${profile.disabilityFareEligible === true ? 'The total fare is zero rupees. ' : ''}Bus crew was not notified. This is a demo only; no real ticket was reserved.`,
         uiAction: { type: "BOOKED", booking },
         needsConfirmation: false,
       };
@@ -871,10 +865,13 @@ export const apiClient = {
       const fareSummary = profile.disabilityFareEligible === true
         ? profile.language === "hi" ? " दिव्यांग यात्री के लिए कुल किराया शून्य रुपये है।" : " The total disability fare is zero rupees."
         : "";
+      const departureDay = state.travelDate === getKolkataToday()
+        ? profile.language === "hi" ? "आज" : "today"
+        : profile.language === "hi" ? "कल" : "tomorrow";
       const spoken =
         profile.language === "hi"
-          ? tripsRes.exact ? `${tripsRes.exact.route} बस ${tripsRes.exact.departs} बजे उपलब्ध है।${fareSummary} क्या आप इसे बुक करना चाहते हैं?` : `इस नमूना समय-सारणी में बस नहीं मिली। ${tripsRes.reason}`
-          : tripsRes.exact ? `Route ${tripsRes.exact.route} is listed at ${tripsRes.exact.departs}.${fareSummary} Would you like to book it?` : `No bus was found in this sample schedule. ${tripsRes.reason}`;
+          ? tripsRes.exact ? `डेमो मार्ग ${tripsRes.exact.route} की बस ${departureDay} ${tripsRes.exact.departs} बजे सूचीबद्ध है। यह वास्तविक टिकट नहीं है।${fareSummary} क्या आप डेमो बुकिंग करना चाहते हैं?` : `इस नमूना समय-सारणी में बस नहीं मिली। ${tripsRes.reason}`
+          : tripsRes.exact ? `Demo route ${tripsRes.exact.route} is listed ${departureDay} at ${tripsRes.exact.departs}. This is not a real reservation.${fareSummary} Would you like to save a demo booking?` : `No bus was found in this sample schedule. ${tripsRes.reason}`;
 
       return {
         intent: "SEARCH_TRIP",

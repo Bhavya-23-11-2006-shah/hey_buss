@@ -83,6 +83,59 @@ test('Hindi voice booking understands Devanagari stops, time, and confirmation',
   assert.doesNotMatch(confirmed.spokenReply, /\bBooked\b/i)
 })
 
+test('voice booking handles sentence-case requests and clearly identifies the demo reservation', async () => {
+  const trip = trips.find(item => item.id === 'HB-803')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  const nonWheelchairProfile = { ...profile, needs: [] }
+
+  try {
+    const sessionId = `voice-demo-confirm-${Date.now()}`
+    const prompt = await handleIntent('Book a bus from Esplanade to Salt Lake at 9 am', sessionId, nonWheelchairProfile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+    assert.equal(prompt.entities.time, '09:00')
+    assert.equal(prompt.entities.travelDate, nextServiceDateForTime('09:00'))
+    assert.match(prompt.spokenReply, /demo only, not a real reservation/i)
+    assert.match(prompt.spokenReply, new RegExp(prompt.entities.travelDate === kolkataToday() ? 'today' : 'tomorrow', 'i'))
+
+    const confirmed = await handleIntent('Yes, please', sessionId, nonWheelchairProfile)
+    assert.equal(confirmed.uiAction.type, 'BOOKED')
+    assert.equal(confirmed.uiAction.booking?.travelDate, prompt.entities.travelDate)
+    assert.match(confirmed.spokenReply, /demo booking confirmed/i)
+    assert.match(confirmed.spokenReply, /no real ticket was reserved/i)
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
+test('voice recognizes Hindi confirmation and refusal phrasing', async () => {
+  const hindiProfile: Profile = { ...profile, language: 'hi', needs: [] }
+
+  const declinedSession = `voice-hindi-decline-phrase-${Date.now()}`
+  await handleIntent('बस बुक करें एस्प्लेनेड से साल्ट लेक सेक्टर वी तक', declinedSession, hindiProfile)
+  const declinePrompt = await handleIntent('सुबह नौ बजे', declinedSession, hindiProfile)
+  assert.equal(declinePrompt.uiAction.type, 'ASK_CONFIRM')
+  const declined = await handleIntent('बुक मत करें', declinedSession, hindiProfile)
+  assert.equal(declined.intent, 'CANCEL')
+  assert.equal(declined.uiAction.type, 'NONE')
+  assert.notEqual((await handleIntent('हाँ', declinedSession, hindiProfile)).uiAction.type, 'BOOKED')
+
+  const hinglishSession = `voice-hinglish-decline-phrase-${Date.now()}`
+  await handleIntent('Book a bus from Esplanade to Salt Lake at 9 am', hinglishSession, hindiProfile)
+  const hinglishDecline = await handleIntent('mat book karo', hinglishSession, hindiProfile)
+  assert.equal(hinglishDecline.intent, 'CANCEL')
+  assert.notEqual((await handleIntent('haan', hinglishSession, hindiProfile)).uiAction.type, 'BOOKED')
+
+  const confirmedSession = `voice-hindi-confirm-phrase-${Date.now()}`
+  await handleIntent('बस बुक करें एस्प्लेनेड से साल्ट लेक सेक्टर वी तक', confirmedSession, hindiProfile)
+  await handleIntent('सुबह नौ बजे', confirmedSession, hindiProfile)
+  const confirmed = await handleIntent('ठीक है', confirmedSession, hindiProfile)
+  assert.equal(confirmed.uiAction.type, 'BOOKED')
+  assert.match(confirmed.spokenReply, /डेमो बुकिंग पक्की हो गई/)
+  assert.match(confirmed.spokenReply, /वास्तविक बस टिकट नहीं/)
+})
+
 test('Hindi voice booking understands the added New Town and airport demo stops', async () => {
   const hindiProfile: Profile = { ...profile, language: 'hi', needs: [] }
   const sessionId = `voice-hindi-new-stops-${Date.now()}`
@@ -187,6 +240,18 @@ test('voice keeps route context for follow-ups, switches routes, and expands exp
   const allRoutes = await handleIntent('What are all routes and timings?', sessionId, profile)
   assert.match(allRoutes.spokenReply, /S12 \(Esplanade to Salt Lake Sector V\)/)
   assert.match(allRoutes.spokenReply, /A4 \(Howrah Station to Airport Gate 3\)/)
+})
+
+test('a short next-departure follow-up uses the current route context', async () => {
+  const sessionId = `voice-short-next-followup-${Date.now()}`
+  await handleIntent('Tell me the timings for route S12', sessionId, profile)
+
+  const next = await handleIntent('And next?', sessionId, profile)
+  assert.equal(next.intent, 'ROUTE_INFO')
+  assert.equal(next.uiAction.type, 'NONE')
+  assert.equal(next.entities.from, 'Esplanade')
+  assert.match(next.spokenReply, /next listed sample departure/i)
+  assert.doesNotMatch(next.spokenReply, /Listed departure times:/)
 })
 
 test('Hindi route context handles tomorrow follow-ups', async () => {
@@ -345,6 +410,67 @@ test('a general next-accessible-bus command is not treated as a route question',
 
   assert.equal(response.intent, 'TAKE_NEXT')
   assert.notEqual(response.intent, 'ROUTE_INFO')
+})
+
+test('voice actions handle capitalized cancellation and tracking requests', async () => {
+  const trip = trips.find(item => item.id === 'HB-803')!
+  const original = { status: trip.status, baysFree: trip.baysFree }
+  trip.status = 'ON_TIME'
+  const nonWheelchairProfile = { ...profile, needs: [] }
+
+  try {
+    const sessionId = `voice-capitalized-cancel-${Date.now()}`
+    const prompt = await handleIntent('Book a bus from Esplanade to Salt Lake at 9 am', sessionId, nonWheelchairProfile)
+    assert.equal(prompt.uiAction.type, 'ASK_CONFIRM')
+
+    const cancelled = await handleIntent('Cancel', sessionId, nonWheelchairProfile)
+    assert.equal(cancelled.intent, 'CANCEL')
+    assert.notEqual((await handleIntent('yes', sessionId, nonWheelchairProfile)).uiAction.type, 'BOOKED')
+
+    const tracking = await handleIntent('Where is my bus?', `voice-capitalized-track-${Date.now()}`, profile)
+    assert.equal(tracking.intent, 'TRACK_BUS')
+    assert.equal(tracking.uiAction.type, 'SHOW_TRACKING')
+  } finally {
+    trip.status = original.status
+    trip.baysFree = original.baysFree
+  }
+})
+
+test('voice parses common 12-hour and 24-hour time variations', async () => {
+  const cases = [
+    { phrase: '12 am', expected: '00:00' },
+    { phrase: '12 pm', expected: '12:00' },
+    { phrase: '9pm', expected: '21:00' },
+    { phrase: '21:15', expected: '21:15' },
+    { phrase: "9 o'clock", expected: '09:00' },
+  ]
+
+  for (const [index, scenario] of cases.entries()) {
+    const response = await handleIntent(
+      `Book bus from Esplanade to Salt Lake at ${scenario.phrase}`,
+      `voice-time-variant-${index}-${Date.now()}`,
+      { ...profile, needs: [] }
+    )
+    assert.equal(response.entities.time, scenario.expected, scenario.phrase)
+  }
+})
+
+test('voice reports accessibility for the specifically requested departure', async () => {
+  const unavailable = await handleIntent(
+    'Does D4 have a ramp at 14:15?',
+    `voice-specific-access-no-${Date.now()}`,
+    profile
+  )
+  assert.equal(unavailable.intent, 'ROUTE_INFO')
+  assert.match(unavailable.spokenReply, /14:15 sample departure does not have both/i)
+
+  const available = await handleIntent(
+    'Does D4 have a ramp at 14:45?',
+    `voice-specific-access-yes-${Date.now()}`,
+    profile
+  )
+  assert.equal(available.intent, 'ROUTE_INFO')
+  assert.match(available.spokenReply, /14:45 sample departure has a listed ramp/i)
 })
 
 test('voice states when demo fare and duration data are unavailable', async () => {
