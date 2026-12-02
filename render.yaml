@@ -9,7 +9,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: SERVICE_MODE
-        value: production
+        value: demo
       - key: FRONTEND_ORIGIN
         value: https://hey-buss.vercel.app
       - key: GEMINI_API_KEY

@@ -53,19 +53,19 @@ export const BackendStatus: React.FC = () => {
     : status === 'connected'
       ? 'Backend connected'
       : status === 'sample'
-        ? 'Local sample data'
+        ? 'Demo mode · sample data'
         : status === 'unavailable'
           ? 'Transit service unavailable'
       : status === 'degraded'
         ? 'Using demo data'
         : status === 'error'
           ? 'Backend request failed'
-      : 'Local sample data';
+      : 'Demo mode · sample data';
   const color = status === 'connected' ? 'bg-blue-700' : status === 'error' ? 'bg-red-700' : status === 'unavailable' || status === 'mock' || status === 'degraded' || status === 'sample' ? 'bg-amber-700' : 'bg-neutral-500';
   const detail = status === 'connected'
     ? 'The backend responded. Transit data and booking availability still require an authorized live provider.'
     : status === 'sample'
-      ? 'This non-production environment uses sample schedules and simulated bus positions. No real reservation or alert is made.'
+      ? 'This demo uses sample schedules and simulated bus positions. Use test details only. Bookings are demonstrations only; no real bus, payment, crew notification, or emergency alert is involved.'
       : status === 'unavailable'
         ? 'No live transit or booking provider is configured. Searches and bookings are disabled; no bus or alert is confirmed.'
       : status === 'degraded'

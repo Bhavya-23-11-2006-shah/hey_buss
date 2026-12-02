@@ -2,15 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { getServiceModeStatus, isSampleServiceMode } from '../src/serviceMode'
 
-test('sample fixtures require explicit opt-in in non-production mode', () => {
+test('sample fixtures require explicit demo opt-in', () => {
   assert.equal(isSampleServiceMode({ NODE_ENV: 'development' }), false)
   assert.equal(isSampleServiceMode({ NODE_ENV: 'development', SERVICE_MODE: 'demo' }), true)
   assert.equal(getServiceModeStatus({ NODE_ENV: 'development', SERVICE_MODE: 'demo' }).mode, 'sample')
 })
 
-test('production disables sample fixtures even when demo mode is requested', () => {
+test('production uses sample fixtures only when demo mode is explicitly requested', () => {
   assert.equal(isSampleServiceMode({ NODE_ENV: 'production' }), false)
-  assert.equal(isSampleServiceMode({ NODE_ENV: 'production', SERVICE_MODE: 'demo' }), false)
+  assert.equal(isSampleServiceMode({ NODE_ENV: 'production', SERVICE_MODE: 'demo' }), true)
+  assert.equal(getServiceModeStatus({ NODE_ENV: 'production', SERVICE_MODE: 'demo' }).mode, 'sample')
   assert.equal(getServiceModeStatus({ NODE_ENV: 'production' }).mode, 'unavailable')
 })
 

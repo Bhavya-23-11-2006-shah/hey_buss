@@ -3,9 +3,9 @@ type ServiceEnvironment = {
   SERVICE_MODE?: string;
 };
 
-/** Sample transit fixtures are never available in a production runtime. */
+/** Demo fixtures require explicit opt-in and never represent live transit. */
 export function isSampleServiceMode(env: ServiceEnvironment = process.env): boolean {
-  return env.NODE_ENV !== 'production' && env.SERVICE_MODE === 'demo';
+  return env.SERVICE_MODE === 'demo';
 }
 
 export function getServiceModeStatus(env: ServiceEnvironment = process.env) {

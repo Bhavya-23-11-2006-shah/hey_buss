@@ -1,19 +1,19 @@
 # Hey Buss deployment
 
-## Current production gate
+## Public demonstration mode
 
-This codebase does not yet have an authorized operator schedule/vehicle feed, booking and capacity API, persistent reservation store, or staff/emergency alert provider. The Render blueprint therefore sets `SERVICE_MODE=production`; API operations return `503`, and the passenger booking page explains that no live service is connected. This is intentional: a healthy web server does not mean buses, reservations, or alerts are live.
+The Render blueprint sets `SERVICE_MODE=demo` so the deployed app can demonstrate the voice assistant, sample schedules, simulated bus updates, and end-to-end sample booking flow. Demo bookings are not real reservations: no real bus seat, payment, crew notification, or emergency alert is created. Use test details only.
 
-The app is not ready to accept real passenger reservations. Complete [the production readiness plan](./docs/production-readiness-plan.md) with the bus operator before enabling those actions. GTFS/GTFS-Realtime may supply schedules, alerts, and positions when the operator authorizes a feed, but booking/capacity and dispatch still need their own systems.
+This codebase does not yet have an authorized operator schedule/vehicle feed, booking and capacity API, persistent reservation store, or staff/emergency alert provider. It is not ready to accept real passenger reservations. Complete [the production readiness plan](./docs/production-readiness-plan.md) with the bus operator before offering live service. GTFS/GTFS-Realtime may supply schedules, alerts, and positions when the operator authorizes a feed, but booking/capacity and dispatch still need their own systems.
 
 ## Render backend
 
 1. Push this repository to GitHub.
 2. In Render, choose **New + → Blueprint** and connect this repository.
 3. Render reads the root-level `render.yaml`. Confirm the service is named `hey-buss-backend`, uses `backend` as its root directory, and has the health check path `/health`.
-4. Keep `SERVICE_MODE=production` and `FRONTEND_ORIGIN=https://hey-buss.vercel.app` as defined by the blueprint. Do not add transit/provider secrets until there is an approved integration.
+4. Keep `SERVICE_MODE=demo` for the public presentation deployment and `FRONTEND_ORIGIN=https://hey-buss.vercel.app` as defined by the blueprint. The demo mode is an explicit opt-in to sample API behavior, including when hosted in production. Switch to `SERVICE_MODE=production` to disable demo API actions; do so before any future live-provider rollout until that integration has been implemented and verified.
 5. Create or apply the Blueprint and wait for the deploy to finish.
-6. Check `<service-url>/health`. It should return `ok: true` and `service.mode: "unavailable"` until live providers are implemented. `/api/stops` should return `503`; this is expected before the integration gate is complete.
+6. Check `<service-url>/health`. In demo mode it should return `ok: true` and `service.mode: "sample"`. Sample routes and simulated bookings should work, but do not describe them as live transit or real reservations.
 
 ## Vercel frontend
 
@@ -21,7 +21,7 @@ The app is not ready to accept real passenger reservations. Complete [the produc
 2. Set **Root Directory** to `frontend` and keep the Vite framework preset and build/output settings (`npm run build`, output directory `dist`). The included `vercel.json` provides SPA route rewrites.
 3. In **Settings → Environment Variables**, add `VITE_API_URL` with the Render service URL. Do not include a trailing slash. Apply it to the environments you will deploy, such as Production and Preview.
 4. Redeploy after saving the variable. Vite embeds `VITE_API_URL` when it builds the frontend, so an existing deployment will not pick up a changed value until it is rebuilt.
-5. Open the deployed site. A connected backend should still show transit as unavailable until the operator integrations are ready.
+5. Open the deployed site. It should show the demo/sample-data status; the booking flow uses sample trips and simulated reservations.
 
 ## Provider verification checklist (before real passenger use)
 

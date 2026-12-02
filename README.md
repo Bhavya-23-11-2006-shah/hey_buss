@@ -31,7 +31,7 @@ It can mean asking whether a ramp is available, finding out which stop is safest
 
 > Say where you are going. Choose the support you need. Confirm the bus. Know what happens next.
 
-Hey Buss is being built for real passenger use, especially for passengers who are blind or visually impaired, deaf or hard of hearing, wheelchair users, older adults, neurodivergent passengers, or people travelling with an escort. The current code is not yet connected to a bus operator, live transit feed, reservation system, or crew-alert service.
+Hey Buss is being built for real passenger use, especially for passengers who are blind or visually impaired, deaf or hard of hearing, wheelchair users, older adults, neurodivergent passengers, or people travelling with an escort. The deployed app is an interactive presentation demo: voice-guided sample trip search and simulated bookings work, but it is not connected to a bus operator, live transit feed, real reservation system, or crew-alert service.
 
 ---
 

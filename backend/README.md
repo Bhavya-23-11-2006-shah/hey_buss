@@ -13,7 +13,7 @@ Copy `.env.example` to `.env` if you want to override local settings. Local deve
 npm run dev
 ```
 
-The Render blueprint sets `SERVICE_MODE=production`. Until live operator integrations are implemented, production API routes return `503` and report that transit service is unavailable. Do not change this to demo mode in production.
+The Render blueprint sets `SERVICE_MODE=demo` for the public presentation. This explicitly enables sample API behavior, even on a production host; bookings, bus positions, and alerts are simulated and do not contact an operator, crew, or emergency service. Use test details only. Set `SERVICE_MODE=production` to fail closed and disable sample API actions.
 
 
 ## Pages
@@ -38,13 +38,13 @@ Press `Ctrl+Shift+D` on the conductor page to open the admin panel.
 - `POST /api/demo/full`
 - `POST /api/demo/reset`
 
-In non-production sample mode, Socket.IO emits simulated vehicle positions and delay events. Booking updates are not broadcast with passenger profile data. SOS responses are explicitly marked as mocked and do not contact staff or emergency services.
+In sample mode, Socket.IO emits simulated vehicle positions and delay events. Booking updates are not broadcast with passenger profile data. SOS responses are explicitly marked as mocked and do not contact staff or emergency services.
 
 Set `GEMINI_API_KEY` and `GEMINI_MODEL` for Gemini voice parsing. The keyword fallback works without them.
 
 ## Deploy to Render
 
-Use the root-level `render.yaml` blueprint. It sets `SERVICE_MODE=production`, limits browser origins to the Vercel app, builds this backend, and leaves `/health` available. API actions remain disabled until their operator providers are implemented and verified.
+Use the root-level `render.yaml` blueprint. It sets `SERVICE_MODE=demo`, limits browser origins to the Vercel app, builds this backend, and leaves `/health` available. For real passenger service, keep demo actions disabled with `SERVICE_MODE=production` until authorized operator providers are implemented and verified.
 
 ## 3-minute demo script
 
